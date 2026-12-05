@@ -6,6 +6,7 @@ const route = useRoute()
 const links = [
   { name: 'articles', label: 'Articles' },
   { name: 'inventories', label: 'Inventaires' },
+  { name: 'labels', label: 'Étiquettes' },
 ]
 </script>
 

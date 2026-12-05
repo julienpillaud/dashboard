@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import Column from 'openvue/column'
-import DataTable, { type DataTablePageEvent, type DataTableRowClickEvent } from 'openvue/datatable'
+import DataTable, { type DataTableRowClickEvent } from 'openvue/datatable'
 import IconField from 'openvue/iconfield'
 import InputIcon from 'openvue/inputicon'
 import InputText from 'openvue/inputtext'
 import Tag from 'openvue/tag'
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 
 import AppNav from '@/components/AppNav.vue'
 import ArticleFormDialog from '@/components/ArticleFormDialog.vue'
-import api from '@/services/api'
+import { PAGE_SIZE_OPTIONS, useArticlesSearch } from '@/composables/useArticlesSearch'
 import type { Article } from '@/types/articles'
 import { getColorStyle } from '@/utils/colors'
 import { formatNumber, formatPercent, formatCurrency, formatVolume } from '@/utils/format'
@@ -22,54 +22,24 @@ import {
 } from '@/utils/margins'
 // =============================================================================
 // State
-const PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
-const articles = ref<Article[]>([])
+const {
+  articles,
+  total,
+  loading,
+  search,
+  pageSize,
+  first,
+  fetchArticles,
+  onSearch,
+  clearSearch,
+  onPageChange,
+} = useArticlesSearch()
 const expandedRows = ref({})
-const loading = ref(true)
-const pageSize = ref(20)
-const total = ref()
 const dialogVisible = ref(false)
-const search = ref('')
-const first = ref(0)
 
 const selectedArticle = ref<Article | null>(null)
 // =============================================================================
 // Functions
-const fetchArticles = async (page = 0) => {
-  const response = await api.get('/articles', {
-    params: {
-      page: page + 1,
-      size: pageSize.value,
-      search: search.value.trim() || undefined,
-    },
-  })
-  articles.value = response.data.items
-  total.value = response.data.total
-}
-
-let searchTimeout: ReturnType<typeof setTimeout>
-
-const onSearch = () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    first.value = 0
-    fetchArticles(0)
-  }, 200)
-}
-
-const clearSearch = () => {
-  search.value = ''
-  clearTimeout(searchTimeout)
-  first.value = 0
-  fetchArticles(0)
-}
-
-const onPageChange = async (event: DataTablePageEvent): Promise<void> => {
-  pageSize.value = event.rows
-  first.value = event.first
-  fetchArticles(event.page)
-}
-
 const onArticleSaved = () => {
   dialogVisible.value = false
   fetchArticles()
@@ -99,15 +69,6 @@ const openCreateDialog = () => {
   selectedArticle.value = null
   dialogVisible.value = true
 }
-// =============================================================================
-// Lifecycle
-onMounted(async () => {
-  try {
-    fetchArticles()
-  } finally {
-    loading.value = false
-  }
-})
 // =============================================================================
 </script>
 
