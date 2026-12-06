@@ -28,6 +28,7 @@ const {
   articles,
   total,
   loading,
+  loaded,
   search,
   pageSize,
   first,
@@ -93,8 +94,18 @@ const openCreateDialog = () => {
       </template>
     </AppToolbar>
 
-    <main class="flex-1 min-h-0 px-6 py-4">
+    <main class="flex-1 min-h-0 px-6 py-4 flex flex-col">
+      <!-- Same empty state as the other pages: centered, then raised by 64px (pb-32) -->
+      <div
+        v-if="loaded && total === 0"
+        class="flex-1 flex flex-col items-center justify-center pb-32 gap-3 text-slate-400"
+      >
+        <i class="oi oi-barcode text-4xl"></i>
+        <span class="font-medium text-slate-600">Aucun article trouvé</span>
+      </div>
+
       <DataTable
+        v-else
         v-model:expandedRows="expandedRows"
         :value="articles"
         dataKey="id"
@@ -113,7 +124,7 @@ const openCreateDialog = () => {
         :rowClass="() => 'cursor-pointer'"
         scrollable
         scrollHeight="flex"
-        class="h-full"
+        class="flex-1 min-h-0"
       >
         <Column expander style="width: 3rem" />
         <Column field="name" header="Nom"></Column>

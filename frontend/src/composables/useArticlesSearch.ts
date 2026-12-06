@@ -11,12 +11,20 @@ export function useArticlesSearch() {
   const articles = ref<Article[]>([])
   const total = ref(0)
   const loading = ref(false)
+  // True once a first response has been received, so an empty result is never shown too early
+  const loaded = ref(false)
   const search = ref('')
   const pageSize = ref(20)
   // Index of the first row shown, as the DataTable paginator expects it
   const first = ref(0)
 
+  // Number of the last request: when typing fast, an older response arriving late
+  // must not replace the results of the current search
+  let lastRequest = 0
+
+  // The current results stay on screen until the new ones arrive, then are replaced at once
   const fetchArticles = async () => {
+    const request = ++lastRequest
     loading.value = true
     try {
       const response = await api.get('/articles', {
@@ -26,10 +34,12 @@ export function useArticlesSearch() {
           search: search.value.trim() || undefined,
         },
       })
+      if (request !== lastRequest) return
       articles.value = response.data.items
       total.value = response.data.total
+      loaded.value = true
     } finally {
-      loading.value = false
+      if (request === lastRequest) loading.value = false
     }
   }
 
@@ -62,6 +72,7 @@ export function useArticlesSearch() {
     articles,
     total,
     loading,
+    loaded,
     search,
     pageSize,
     first,
