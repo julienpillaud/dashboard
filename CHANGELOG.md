@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/julienpillaud/dashboard/compare/0.16.0...0.17.0) (2026-12-06)
+
+
+### Features
+
+* UI improvements ([#39](https://github.com/julienpillaud/dashboard/issues/39)) ([906987c](https://github.com/julienpillaud/dashboard/commit/906987c33b450f5e586aff16daf9b5e6e7a7c797))
+
 ## [0.16.0](https://github.com/julienpillaud/dashboard/compare/0.15.0...0.16.0) (2026-12-06)
 
 
