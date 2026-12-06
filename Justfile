@@ -22,7 +22,7 @@ tests *options="":
 
 [working-directory('frontend')]
 build-front:
-    npm run build
+    bun run build
     rm -rf ../backend/dist
     cp -r dist ../backend/dist
 
