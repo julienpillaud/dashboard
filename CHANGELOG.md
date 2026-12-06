@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/julienpillaud/dashboard/compare/0.15.0...0.16.0) (2026-12-06)
+
+
+### Features
+
+* labels ([#37](https://github.com/julienpillaud/dashboard/issues/37)) ([b1eb12d](https://github.com/julienpillaud/dashboard/commit/b1eb12d5a4cbee99de89b4d15e2b30869d5c7b3d))
+
 ## [0.15.0](https://github.com/julienpillaud/dashboard/compare/0.14.0...0.15.0) (2026-10-27)
 
 
