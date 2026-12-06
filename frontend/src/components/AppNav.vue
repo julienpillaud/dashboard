@@ -6,11 +6,16 @@ const route = useRoute()
 const links = [
   { name: 'articles', label: 'Articles' },
   { name: 'inventories', label: 'Inventaires' },
+  { name: 'labels', label: 'Étiquettes' },
 ]
 </script>
 
 <template>
-  <nav class="grid grid-cols-[1fr_auto_1fr] items-center bg-slate-100 shadow-sm px-6 h-16">
+  <!-- minmax(0, 1fr): both sides keep the same width whatever their content,
+       so the center never moves or shrinks -->
+  <nav
+    class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center bg-slate-100 shadow-sm px-6 h-16"
+  >
     <div class="flex gap-1">
       <RouterLink
         v-for="link in links"

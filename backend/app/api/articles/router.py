@@ -3,14 +3,17 @@ from typing import Annotated
 from cleanstack import EntityId, FilterEntity, PaginatedResponse, Pagination
 from fastapi import APIRouter, Depends, status
 
+from app.api.articles.dtos import ArticleColorDTO, ArticleTasteDTO
 from app.api.dependencies.app import QueryDomain
 from app.api.dependencies.user import get_current_user_id
 from app.api.filters import get_filters
 from app.api.search import get_search
 from app.domain.articles.entities import (
     Article,
+    ArticleColor,
     ArticleInput,
     ArticleSynchronizationResult,
+    ArticleTaste,
 )
 from app.domain.articles.use_cases import (
     create_article,
@@ -39,6 +42,20 @@ async def get_articles_endpoint(
         filters=filters,
         pagination=pagination,
     )
+
+
+@router.get("/colors", summary="Get articles colors")
+async def get_articles_colors() -> list[ArticleColorDTO]:
+    return [
+        ArticleColorDTO(code=color.name, label=color.value) for color in ArticleColor
+    ]
+
+
+@router.get("/tastes", summary="Get articles tastes")
+async def get_articles_tastes() -> list[ArticleTasteDTO]:
+    return [
+        ArticleTasteDTO(code=taste.name, label=taste.value) for taste in ArticleTaste
+    ]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, summary="Create article")

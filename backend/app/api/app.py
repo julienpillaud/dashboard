@@ -5,6 +5,7 @@ from app.api.auth.router import router as auth_router
 from app.api.categories.router import router as categories_router
 from app.api.exceptions import add_exception_handlers
 from app.api.inventories.router import router as inventories_router
+from app.api.labels.router import router as labels_router
 from app.api.lifespan import lifespan_factory
 from app.api.origins.router import router as origins_router
 from app.api.pricing.router import router as pricing_router
@@ -29,6 +30,7 @@ def create_fastapi_app(settings: Settings) -> FastAPI:
     api_router.include_router(origins_router)
     api_router.include_router(stores_router)
     api_router.include_router(inventories_router)
+    api_router.include_router(labels_router)
     app.include_router(api_router)
 
     if settings.environment == AppEnvironment.PRODUCTION:

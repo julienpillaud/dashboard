@@ -7,7 +7,7 @@ from app.domain.categories.entities import Category, RawCategory
 from app.domain.stores.entities import Store
 from app.domain.stores.use_cases import get_stores
 from scripts.commons import build_parser, get_context, logger, setup_logging
-from scripts.data.categories import CATEGORIES_MAP
+from scripts.data.categories import CATEGORIES_MAP, LABEL_FORMATS_MAP
 
 
 async def fetch_pos_categories(
@@ -38,13 +38,15 @@ async def migrate_categories(context: Context, dry_run: bool) -> None:
             continue
 
         fields = CATEGORIES_MAP.get(name)
-        if not fields:
+        label_format = LABEL_FORMATS_MAP.get(name)
+        if not fields or not label_format:
             logger.warning(f"Exclude category '{name}'")
             continue
 
         category = Category(
             id=uuid.uuid7(),
             name=name,
+            label_format=label_format,
             fields=fields,
             store_mapping=mapping,
         )

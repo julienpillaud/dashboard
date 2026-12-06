@@ -1,3 +1,4 @@
+import random
 import uuid
 from typing import Any
 
@@ -8,9 +9,11 @@ from pymongo.synchronous.database import Database
 
 from app.domain.articles.entities import (
     Article,
+    ArticleColor,
     ArticleDeposit,
     ArticleDetails,
     ArticleOrigin,
+    ArticleTaste,
     ArticleVolume,
     PosArticle,
     POSStatus,
@@ -81,8 +84,12 @@ def generate_article_details(**kwargs: Any) -> ArticleDetails:  # noqa: ANN401
             "origin",
             generate_article_origin() if faker.boolean() else None,
         ),
-        color=kwargs.get("color", faker.color_name() if faker.boolean() else None),
-        taste=kwargs.get("taste", faker.word() if faker.boolean() else None),
+        color=kwargs.get(
+            "color", random.choice(list(ArticleColor)) if faker.boolean() else None
+        ),
+        taste=kwargs.get(
+            "taste", random.choice(list(ArticleTaste)) if faker.boolean() else None
+        ),
         volume=kwargs.get(
             "volume",
             generate_article_volume() if faker.boolean() else None,

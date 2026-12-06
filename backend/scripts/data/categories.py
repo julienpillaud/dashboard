@@ -1,4 +1,4 @@
-from app.domain.categories.entities import CategoryFields
+from app.domain.categories.entities import CategoryFields, LabelFormat
 
 CATEGORIES_MAP = {
     "ABSINTHE": CategoryFields(
@@ -291,4 +291,36 @@ CATEGORIES_MAP = {
         deposit_crate=False,
         deposit_packaging=False,
     ),
+}
+
+LABEL_FORMATS_MAP = {
+    "ABSINTHE": LabelFormat.SMALL,
+    "ACCESSOIRE": LabelFormat.LARGE,
+    "ALIMENTATION": LabelFormat.LARGE,
+    "ANISÉ": LabelFormat.SMALL,
+    "ARMAGNAC": LabelFormat.SMALL,
+    "BIB": LabelFormat.LARGE,
+    "BIÈRE": LabelFormat.LARGE,
+    "BSA": LabelFormat.LARGE,
+    "CACHAÇA": LabelFormat.SMALL,
+    "CIDRE": LabelFormat.LARGE,
+    "COFFRET": LabelFormat.LARGE,
+    "COGNAC": LabelFormat.SMALL,
+    "EMBALLAGE": LabelFormat.LARGE,
+    "FÛT": LabelFormat.LARGE,
+    "GIN": LabelFormat.SMALL,
+    "LIQUEUR": LabelFormat.SMALL,
+    "MADÈRE": LabelFormat.LARGE,
+    "MEZCAL": LabelFormat.SMALL,
+    "MINI-FÛT": LabelFormat.LARGE,
+    "PINEAU": LabelFormat.LARGE,
+    "PORTO": LabelFormat.LARGE,
+    "RHUM": LabelFormat.SMALL,
+    "RHUM ARRANGÉ": LabelFormat.SMALL,
+    "VIN": LabelFormat.LARGE,
+    "VIN EFFERVESCENT": LabelFormat.LARGE,
+    "VIN MUTÉ": LabelFormat.LARGE,
+    "VODKA": LabelFormat.SMALL,
+    "WHISKY": LabelFormat.SMALL,
+    "XÉRÈS": LabelFormat.LARGE,
 }

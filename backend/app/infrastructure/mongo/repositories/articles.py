@@ -14,6 +14,7 @@ from cleanstack import (
 )
 from cleanstack.exceptions import InvalidFilterError
 from cleanstack.mongo import AsyncMongoRepository, MongoDocument
+from cleanstack.mongo.utils import normalize_ids
 from pymongo import DeleteOne, ReplaceOne
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
@@ -129,6 +130,16 @@ class ArticleRepository(ArticleRepositoryProtocol):
             sort=sort,
             pagination=pagination,
         )
+
+    async def get_by_ids(self, entity_ids: list[EntityId], /) -> list[Article]:
+        cursor = self.repository.collection.find(
+            filter={"_id": {"$in": entity_ids}},
+            session=self.repository.session,
+        )
+        documents = await cursor.to_list()
+        for document in documents:
+            normalize_ids(document)
+        return [Article.model_validate(document) for document in documents]
 
     async def get_by_id(self, entity_id: EntityId, /) -> Article | None:
         return await self.repository.get_by_id(entity_id)

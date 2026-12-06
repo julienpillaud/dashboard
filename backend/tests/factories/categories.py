@@ -1,3 +1,4 @@
+import random
 import uuid
 from typing import Any
 
@@ -6,7 +7,12 @@ from cleanstack.mongo import MongoDocument, SyncMongoRepository
 from pymongo.synchronous.client_session import ClientSession
 from pymongo.synchronous.database import Database
 
-from app.domain.categories.entities import Category, CategoryFields, RawCategory
+from app.domain.categories.entities import (
+    Category,
+    CategoryFields,
+    LabelFormat,
+    RawCategory,
+)
 from app.domain.stores.entities import Store
 from tests.factories.fake import faker
 from tests.factories.stores import StoreFactory
@@ -58,6 +64,7 @@ def generate_category(*, stores: list[Store], **kwargs: Any) -> Category:  # noq
     return Category(
         id=uuid.uuid7(),
         name=kwargs.get("name", faker.word()),
+        label_format=random.choice(list(LabelFormat)),
         fields=generate_category_fields(**kwargs),
         store_mapping={
             str(store.id): generate_raw_category(**kwargs) for store in stores
