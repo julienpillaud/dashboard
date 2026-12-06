@@ -9,6 +9,7 @@ import Tag from 'openvue/tag'
 import { ref } from 'vue'
 
 import AppNav from '@/components/AppNav.vue'
+import AppToolbar from '@/components/AppToolbar.vue'
 import ArticleFormDialog from '@/components/ArticleFormDialog.vue'
 import { useArticleDetailOptions } from '@/composables/useArticleDetailOptions'
 import { PAGE_SIZE_OPTIONS, useArticlesSearch } from '@/composables/useArticlesSearch'
@@ -84,12 +85,15 @@ const openCreateDialog = () => {
           <InputIcon v-show="search" class="oi oi-times cursor-pointer" @click="clearSearch" />
         </IconField>
       </template>
-      <template #actions>
-        <Button label="Nouveau" @click="openCreateDialog" />
-      </template>
     </AppNav>
 
-    <main class="flex-1 min-h-0 px-6 py-6">
+    <AppToolbar>
+      <template #right>
+        <Button label="Nouveau" icon="oi oi-plus" size="small" @click="openCreateDialog" />
+      </template>
+    </AppToolbar>
+
+    <main class="flex-1 min-h-0 px-6 py-4">
       <DataTable
         v-model:expandedRows="expandedRows"
         :value="articles"

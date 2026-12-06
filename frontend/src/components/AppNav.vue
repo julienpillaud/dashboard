@@ -34,8 +34,7 @@ const links = [
     <div>
       <slot name="center" />
     </div>
-    <div class="flex justify-end gap-2">
-      <slot name="actions" />
-    </div>
+    <!-- Free for app-level items later (logout…): page actions go in AppToolbar -->
+    <div></div>
   </nav>
 </template>
