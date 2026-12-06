@@ -33,6 +33,12 @@ onMounted(async () => {
   try {
     const response = await api.get(`/label-batches/${route.params.batchId}`)
     batch.value = response.data
+    // What changes from one print tab to another comes first: "Petit 2/3 · Magasin"
+    // (also the default file name when saving as PDF)
+    if (current.value) {
+      const format = LABEL_FORMAT_NAMES[current.value.sheet.label_format]
+      document.title = `${format} ${current.value.position}/${current.value.count} · ${batch.value?.store_name}`
+    }
   } catch (e) {
     console.error(e)
   } finally {
