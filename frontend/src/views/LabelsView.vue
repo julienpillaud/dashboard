@@ -27,8 +27,18 @@ import { getColorStyle } from '@/utils/colors'
 import { formatCurrency, formatVolume } from '@/utils/format'
 // =============================================================================
 // State
-const { articles, total, loading, search, pageSize, first, onSearch, clearSearch, onPageChange } =
-  useArticlesSearch()
+const {
+  articles,
+  total,
+  loading,
+  loaded,
+  search,
+  pageSize,
+  first,
+  onSearch,
+  clearSearch,
+  onPageChange,
+} = useArticlesSearch()
 const { items, getQuantity, setQuantity, clear } = useLabelSelection()
 const { batches, generating, excluded, excludedStoreName, fetchBatches, generate } =
   useLabelBatches()
@@ -191,8 +201,17 @@ watch(stores, (value) => {
     <main class="flex-1 min-h-0 px-6 py-4 flex flex-col">
       <!-- ------------------------------------------------------------------ -->
       <!-- Articles -->
+      <!-- Same empty state as the articles page -->
+      <div
+        v-if="tab === 'articles' && loaded && total === 0"
+        class="flex-1 flex flex-col items-center justify-center pb-32 gap-3 text-slate-400"
+      >
+        <i class="oi oi-barcode text-4xl"></i>
+        <span class="font-medium text-slate-600">Aucun article trouvé</span>
+      </div>
+
       <DataTable
-        v-if="tab === 'articles'"
+        v-else-if="tab === 'articles'"
         :value="articles"
         dataKey="id"
         size="small"
