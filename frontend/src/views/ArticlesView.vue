@@ -22,6 +22,7 @@ import {
   getMarginAmountSeverity,
   getMarginRateSeverity,
 } from '@/utils/margins'
+import { NUMBER_COLUMN } from '@/utils/tables'
 // =============================================================================
 // State
 const {
@@ -130,7 +131,7 @@ const openCreateDialog = () => {
         <Column field="name" header="Nom"></Column>
         <Column field="category" header="Catégorie"></Column>
         <!-- Alcool -->
-        <Column field="details.alcohol_by_volume" header="Alcool">
+        <Column field="details.alcohol_by_volume" header="Alcool" :pt="NUMBER_COLUMN">
           <template #body="slotProps">
             {{
               slotProps.data.details.alcohol_by_volume
@@ -178,13 +179,13 @@ const openCreateDialog = () => {
         <!-- Fournisseur -->
         <Column field="distributor" header="Fournisseur"></Column>
         <!-- Prix HT -->
-        <Column field="total_cost" header="Prix HT">
+        <Column field="total_cost" header="Prix HT" :pt="NUMBER_COLUMN">
           <template #body="slotProps">
             {{ formatCurrency(slotProps.data.total_cost, 4) }}
           </template>
         </Column>
         <!-- TVA -->
-        <Column field="tax_rate" header="TVA">
+        <Column field="tax_rate" header="TVA" :pt="NUMBER_COLUMN">
           <template #body="slotProps">
             {{ formatPercent(slotProps.data.tax_rate) }}
           </template>

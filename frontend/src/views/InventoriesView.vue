@@ -15,6 +15,7 @@ import { useStores } from '@/composables/useStores'
 import api from '@/services/api'
 import type { Inventory } from '@/types/inventories'
 import { formatCurrency, formatDateTime } from '@/utils/format'
+import { NUMBER_COLUMN } from '@/utils/tables'
 // =============================================================================
 // State
 // The spinner cycles through 4 colors by default: use the theme color for all of them
@@ -26,15 +27,9 @@ const SPINNER_TOKENS = {
     colorFour: '{primary.color}',
   },
 }
-// Amounts aligned right (header too), with fixed-width digits so they line up in column.
-// "text-right!": the theme already sets the alignment of the cells and would win otherwise
-const AMOUNT_COLUMN = {
-  columnHeaderContent: 'justify-end',
-  bodyCell: 'text-right! tabular-nums',
-}
 const TOTAL_COLUMN = {
-  columnHeaderContent: 'justify-end',
-  bodyCell: 'text-right! tabular-nums font-bold text-slate-900',
+  ...NUMBER_COLUMN,
+  bodyCell: `${NUMBER_COLUMN.bodyCell} font-bold text-slate-900`,
 }
 // Light grey header row, inside the white card
 const TABLE_TOKENS = {
@@ -193,13 +188,13 @@ watch(storeId, () => {
               {{ formatDateTime(slotProps.data.created_at) }}
             </template>
           </Column>
-          <Column field="articles_count" header="Articles" :pt="AMOUNT_COLUMN"></Column>
-          <Column field="amounts.amount" header="Stock HT" :pt="AMOUNT_COLUMN">
+          <Column field="articles_count" header="Articles" :pt="NUMBER_COLUMN"></Column>
+          <Column field="amounts.amount" header="Stock HT" :pt="NUMBER_COLUMN">
             <template #body="slotProps">
               {{ formatCurrency(slotProps.data.amounts.amount) }}
             </template>
           </Column>
-          <Column field="amounts.deposit_amount" header="Consignes" :pt="AMOUNT_COLUMN">
+          <Column field="amounts.deposit_amount" header="Consignes" :pt="NUMBER_COLUMN">
             <template #body="slotProps">
               {{ formatCurrency(slotProps.data.amounts.deposit_amount) }}
             </template>
