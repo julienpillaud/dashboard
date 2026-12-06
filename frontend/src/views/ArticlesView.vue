@@ -10,11 +10,10 @@ import { ref } from 'vue'
 
 import AppNav from '@/components/AppNav.vue'
 import AppToolbar from '@/components/AppToolbar.vue'
+import ArticleColorTasteTag from '@/components/ArticleColorTasteTag.vue'
 import ArticleFormDialog from '@/components/ArticleFormDialog.vue'
-import { useArticleDetailOptions } from '@/composables/useArticleDetailOptions'
 import { PAGE_SIZE_OPTIONS, useArticlesSearch } from '@/composables/useArticlesSearch'
 import type { Article } from '@/types/articles'
-import { getColorStyle } from '@/utils/colors'
 import { formatNumber, formatPercent, formatCurrency, formatVolume } from '@/utils/format'
 import {
   getMarginAmount,
@@ -38,7 +37,6 @@ const {
   clearSearch,
   onPageChange,
 } = useArticlesSearch()
-const { getColorCode } = useArticleDetailOptions()
 const expandedRows = ref({})
 const dialogVisible = ref(false)
 
@@ -159,23 +157,17 @@ const openCreateDialog = () => {
                   :src="`https://flagcdn.com/${slotProps.data.details.origin.code.toLowerCase()}.svg`"
                   width="18"
                 />
-                <span class="text-base">{{ slotProps.data.details.origin?.name }}</span>
+                <span>{{ slotProps.data.details.origin?.name }}</span>
               </div>
             </Tag>
           </template>
         </Column>
-        <!-- Couleur -->
-        <Column field="details.color" header="Couleur">
+        <!-- Couleur / Saveur -->
+        <Column header="Couleur / Saveur">
           <template #body="slotProps">
-            <Tag
-              v-if="slotProps.data.details.color"
-              :value="slotProps.data.details.color"
-              :style="getColorStyle(getColorCode(slotProps.data.details.color))"
-            />
+            <ArticleColorTasteTag :details="slotProps.data.details" />
           </template>
         </Column>
-        <!-- Saveur -->
-        <Column field="details.taste" header="Saveur"></Column>
         <!-- Fournisseur -->
         <Column field="distributor" header="Fournisseur"></Column>
         <!-- Prix HT -->
