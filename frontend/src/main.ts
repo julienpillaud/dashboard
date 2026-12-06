@@ -3,6 +3,7 @@ import '@openvue/openicons/openicons.css'
 import { definePreset } from '@openvue/themes'
 import Aura from '@openvue/themes/aura'
 import OpenVue from 'openvue/config'
+import ConfirmationService from 'openvue/confirmationservice'
 import ToastService from 'openvue/toastservice'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
@@ -15,6 +16,7 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 app.use(ToastService)
+app.use(ConfirmationService)
 
 const MyPreset = definePreset(Aura, {
   semantic: {

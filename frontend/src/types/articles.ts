@@ -14,6 +14,12 @@ export interface ArticleDeposit {
   packaging: number | null
 }
 
+// Possible color or taste, from the backend: code for the rendering, label as stored
+export interface ArticleDetailOption {
+  code: string
+  label: string
+}
+
 export interface ArticleDetails {
   origin: ArticleOrigin | null
   color: string | null

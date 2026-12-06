@@ -5,23 +5,22 @@ dynamic = ["version"]
 requires-python = ">=3.14"
 dependencies = [
     "cleanstack[mongo]",
-    "fastapi[standard]==0.159.1",
+    "fastapi[standard]==0.165.1",
     "itsdangerous==2.2.0",
-    "logfire[fastapi,pymongo]==5.2.0",
-    "pwdlib[argon2]==0.3.1",
-    "pydantic-settings==2.16.1",
+    "logfire[fastapi,pymongo]==5.6.0",
+    "pwdlib[argon2]==0.4.2",
+    "pydantic-settings==2.16.4",
     "pyjwt==2.15.1",
-    "pymongo==4.19.0",
+    "pymongo==4.20.2",
     "tactill",
 ]
 
 [dependency-groups]
 dev = [
-    "faker==40.43.0",
-    "mypy==2.4.0",
-    "pytest==9.1.1",
-    "ruff==0.17.1",
-    "ty==0.0.90",
+    "faker==40.69.0",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "ty==1.2.0",
 ]
 
 [tool.uv.sources]
@@ -45,6 +44,7 @@ select = [
     "PL", # Pylint
     "RUF",
     "ANN", # flake8-annotations
+    "PYI",
 ]
 ignore = [
     "PLR0913", # too-many-arguments
@@ -55,16 +55,10 @@ ignore = [
 output-format = "concise"
 
 [tool.ty.rules]
+dynamic-function-decorator-return = "error"
 missing-type-argument = "error"
 possibly-unresolved-reference = "warn"
-unsound-return-statement = "error"
-
-[tool.mypy]
-strict = true
-plugins = ['pydantic.mypy']
-disable_error_code = [
-    "prop-decorator",
-]
+unsound-return = "error"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

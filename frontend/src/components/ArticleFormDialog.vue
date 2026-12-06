@@ -8,6 +8,7 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, ref, watch } from 'vue'
 
+import { useArticleDetailOptions } from '@/composables/useArticleDetailOptions'
 import { useCategories } from '@/composables/useCategories'
 import { useOrigins } from '@/composables/useOrigins'
 import { useStores } from '@/composables/useStores'
@@ -36,6 +37,8 @@ const { stores } = useStores()
 const { categories } = useCategories()
 const { taxes } = useTaxes()
 const { origins } = useOrigins()
+// The stored value is the label: the code is only used for the rendering
+const { colors, tastes } = useArticleDetailOptions()
 // =============================================================================
 // Constants
 const INITIAL_FORM: ArticleForm = {
@@ -356,11 +359,27 @@ watch([() => form.value.category, () => form.value.total_cost, () => form.value.
             <label for="origin">Pays / Région</label>
           </FloatLabel>
           <FloatLabel v-if="show('color')" variant="on">
-            <InputText id="color" v-model="form.details.color" fluid />
+            <Select
+              inputId="color"
+              v-model="form.details.color"
+              :options="colors"
+              optionLabel="label"
+              optionValue="label"
+              showClear
+              fluid
+            />
             <label for="color">Couleur</label>
           </FloatLabel>
           <FloatLabel v-if="show('taste')" variant="on">
-            <InputText id="taste" v-model="form.details.taste" fluid />
+            <Select
+              inputId="taste"
+              v-model="form.details.taste"
+              :options="tastes"
+              optionLabel="label"
+              optionValue="label"
+              showClear
+              fluid
+            />
             <label for="taste">Saveur</label>
           </FloatLabel>
         </div>

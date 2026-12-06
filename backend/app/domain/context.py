@@ -3,6 +3,7 @@ from typing import Protocol
 from app.domain.articles.repository import ArticleRepositoryProtocol
 from app.domain.categories.repository import CategoryRepositoryProtocol
 from app.domain.inventories.repository import InventoryRepositoryProtocol
+from app.domain.labels.repository import LabelBatchRepositoryProtocol
 from app.domain.origins.repository import OriginRepositoryProtocol
 from app.domain.pricing.repository import PricingRuleRepositoryProtocol
 from app.domain.protocols import POSManagerProtocol
@@ -40,5 +41,8 @@ class ContextProtocol(Protocol):
 
     @property
     def inventory_repository(self) -> InventoryRepositoryProtocol: ...
+
+    @property
+    def label_batch_repository(self) -> LabelBatchRepositoryProtocol: ...
 
     async def get_pos_manager(self, store: Store) -> POSManagerProtocol: ...

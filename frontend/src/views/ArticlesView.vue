@@ -10,6 +10,7 @@ import { ref } from 'vue'
 
 import AppNav from '@/components/AppNav.vue'
 import ArticleFormDialog from '@/components/ArticleFormDialog.vue'
+import { useArticleDetailOptions } from '@/composables/useArticleDetailOptions'
 import { PAGE_SIZE_OPTIONS, useArticlesSearch } from '@/composables/useArticlesSearch'
 import type { Article } from '@/types/articles'
 import { getColorStyle } from '@/utils/colors'
@@ -34,6 +35,7 @@ const {
   clearSearch,
   onPageChange,
 } = useArticlesSearch()
+const { getColorCode } = useArticleDetailOptions()
 const expandedRows = ref({})
 const dialogVisible = ref(false)
 
@@ -78,7 +80,7 @@ const openCreateDialog = () => {
       <template #center>
         <IconField>
           <InputIcon class="oi oi-search" />
-          <InputText v-model="search" placeholder="Rechercher…" @input="onSearch" />
+          <InputText v-model="search" placeholder="Rechercher…" class="w-60" @input="onSearch" />
           <InputIcon v-show="search" class="oi oi-times cursor-pointer" @click="clearSearch" />
         </IconField>
       </template>
@@ -152,7 +154,7 @@ const openCreateDialog = () => {
             <Tag
               v-if="slotProps.data.details.color"
               :value="slotProps.data.details.color"
-              :style="getColorStyle(slotProps.data.details.color)"
+              :style="getColorStyle(getColorCode(slotProps.data.details.color))"
             />
           </template>
         </Column>

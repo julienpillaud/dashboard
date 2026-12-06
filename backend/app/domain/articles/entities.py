@@ -22,6 +22,28 @@ class RawArticle(BaseRawEntity):
     stock_quantity: int | None
 
 
+class ArticleColor(StrEnum):
+    AMBREE = "Ambrée"
+    BLANCHE = "Blanche"
+    BLONDE = "Blonde"
+    BRUNE = "Brune"
+    FRUITEE = "Fruitée"
+    BLANC = "Blanc"
+    ROSE = "Rosé"
+    ROUGE = "Rouge"
+
+
+class ArticleTaste(StrEnum):
+    BOISE = "Boisé"
+    EPICE = "Epicé"
+    FLORAL = "Floral"
+    FRUITE = "Fruité"
+    IODE = "Iodé"
+    TOASTE = "Toasté"
+    TOURBE = "Tourbé"
+    VEGETAL = "Végétal"
+
+
 class VolumeUnit(StrEnum):
     CENTILITER = "cL"
     LITER = "L"
@@ -45,8 +67,8 @@ class ArticleDeposit(BaseModel):
 
 class ArticleDetails(BaseModel):
     origin: ArticleOrigin | None
-    color: str | None
-    taste: str | None
+    color: ArticleColor | None
+    taste: ArticleTaste | None
     volume: ArticleVolume | None
     alcohol_by_volume: float | None
     deposit: ArticleDeposit | None

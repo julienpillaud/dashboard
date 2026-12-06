@@ -5,6 +5,7 @@ from app.domain.articles.repository import ArticleRepositoryProtocol
 from app.domain.categories.repository import CategoryRepositoryProtocol
 from app.domain.context import ContextProtocol
 from app.domain.inventories.repository import InventoryRepositoryProtocol
+from app.domain.labels.repository import LabelBatchRepositoryProtocol
 from app.domain.origins.repository import OriginRepositoryProtocol
 from app.domain.pricing.repository import PricingRuleRepositoryProtocol
 from app.domain.protocols import POSManagerProtocol
@@ -16,6 +17,7 @@ from app.domain.users.repository import UserRepositoryProtocol
 from app.infrastructure.mongo.repositories.articles import ArticleRepository
 from app.infrastructure.mongo.repositories.categories import CategoryRepository
 from app.infrastructure.mongo.repositories.inventories import InventoryRepository
+from app.infrastructure.mongo.repositories.labels import LabelBatchRepository
 from app.infrastructure.mongo.repositories.origins import OriginRepository
 from app.infrastructure.mongo.repositories.pricing_rules import PricingRuleRepository
 from app.infrastructure.mongo.repositories.refresh_tokens import RefreshTokenRepository
@@ -73,6 +75,10 @@ class Context(ContextProtocol):
     @cached_property
     def inventory_repository(self) -> InventoryRepositoryProtocol:
         return InventoryRepository(database=self.database, session=self.session)
+
+    @cached_property
+    def label_batch_repository(self) -> LabelBatchRepositoryProtocol:
+        return LabelBatchRepository(database=self.database, session=self.session)
 
     async def get_pos_manager(self, store: Store) -> POSManagerProtocol:
         client = await self.tactill_factory.get(store.pos_api_key)

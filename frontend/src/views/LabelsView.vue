@@ -9,11 +9,18 @@ import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
 import Tag from 'openvue/tag'
-import { ref, watch } from 'vue'
+import { useConfirm } from 'openvue/useconfirm'
+import { useToast } from 'openvue/usetoast'
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import AppNav from '@/components/AppNav.vue'
+import AppToolbar from '@/components/AppToolbar.vue'
+import LabelBatches from '@/components/labels/LabelBatches.vue'
+import { useArticleDetailOptions } from '@/composables/useArticleDetailOptions'
 import { PAGE_SIZE_OPTIONS, useArticlesSearch } from '@/composables/useArticlesSearch'
-import { useLabelBatch } from '@/composables/useLabelBatch'
+import { useLabelBatches } from '@/composables/useLabelBatches'
+import { useLabelSelection } from '@/composables/useLabelSelection'
 import { useStores } from '@/composables/useStores'
 import type { Article } from '@/types/articles'
 import { getColorStyle } from '@/utils/colors'
@@ -22,15 +29,23 @@ import { formatCurrency, formatVolume } from '@/utils/format'
 // State
 const { articles, total, loading, search, pageSize, first, onSearch, clearSearch, onPageChange } =
   useArticlesSearch()
-const { items, getQuantity, setQuantity } = useLabelBatch()
+const { items, getQuantity, setQuantity, clear } = useLabelSelection()
+const { batches, generating, excluded, excludedStoreName, fetchBatches, generate } =
+  useLabelBatches()
 const { stores } = useStores()
+const { getColorCode } = useArticleDetailOptions()
 const storeId = ref<string>()
+const store = computed(() => stores.value.find((value) => value.id === storeId.value))
+const router = useRouter()
+const toast = useToast()
+const confirm = useConfirm()
 
-type Tab = 'articles' | 'batch'
+type Tab = 'articles' | 'selection' | 'print'
 const tab = ref<Tab>('articles')
 const TABS = [
-  { label: 'Articles', value: 'articles' },
-  { label: 'Sélectionnés', value: 'batch' },
+  { label: 'Articles', value: 'articles', icon: 'oi oi-list' },
+  { label: 'Sélectionnés', value: 'selection', icon: 'oi oi-list-check' },
+  { label: 'À imprimer', value: 'print', icon: 'oi oi-print' },
 ]
 // =============================================================================
 // Functions
@@ -46,6 +61,39 @@ const onQuantityChange = (article: Article, event: Event) => {
   setQuantity(article, Number((event.target as HTMLInputElement).value))
 }
 
+// The selection can take a while to build: ask before losing it
+const onClear = (event: MouseEvent) => {
+  confirm.require({
+    target: event.currentTarget as HTMLElement,
+    message: 'Vider la sélection ?',
+    rejectProps: { label: 'Annuler', severity: 'secondary', outlined: true, size: 'small' },
+    acceptProps: { label: 'Vider', severity: 'danger', size: 'small' },
+    accept: clear,
+  })
+}
+
+const onGenerate = async () => {
+  if (!store.value) return
+  try {
+    await generate(items.value, store.value)
+    tab.value = 'print'
+  } catch (e) {
+    console.error(e)
+    toast.add({
+      severity: 'error',
+      summary: 'Erreur',
+      detail: 'La génération a échoué',
+      life: 5000,
+    })
+  }
+}
+
+// One sheet per browser tab, loaded from the backend by the print page
+const openPrint = (batchId: string, sheetNumber: number) => {
+  const route = router.resolve({ name: 'labels-print', params: { batchId, sheetNumber } })
+  window.open(route.href, '_blank')
+}
+
 // Selling price in the selected store, "—" when the article is not sold there
 const getPrice = (article: Article) => {
   const price = storeId.value ? article.store_mapping[storeId.value]?.price : undefined
@@ -53,6 +101,11 @@ const getPrice = (article: Article) => {
 }
 // =============================================================================
 // Lifecycle
+// Reloaded each time the tab is shown: other users may have generated meanwhile
+watch(tab, (value) => {
+  if (value === 'print') fetchBatches()
+})
+
 watch(stores, (value) => {
   if (!storeId.value && value.length > 0) {
     storeId.value = value[0]?.id
@@ -67,42 +120,75 @@ watch(stores, (value) => {
       <template #center>
         <IconField>
           <InputIcon class="oi oi-search" />
-          <InputText v-model="search" placeholder="Rechercher…" @input="onSearchInput" />
+          <InputText
+            v-model="search"
+            placeholder="Rechercher…"
+            class="w-60"
+            @input="onSearchInput"
+          />
           <InputIcon v-show="search" class="oi oi-times cursor-pointer" @click="clearSearch" />
         </IconField>
       </template>
-      <template #actions>
+    </AppNav>
+
+    <AppToolbar>
+      <template #left>
         <SelectButton
           v-model="tab"
           :options="TABS"
           optionLabel="label"
           optionValue="value"
           :allowEmpty="false"
-          class="mr-4"
+          size="small"
         >
           <template #option="slotProps">
-            {{ slotProps.option.label }}
-            <!-- Hidden but still taking its place when empty, so the selector never changes width -->
+            <i :class="slotProps.option.icon"></i>
+            <span class="whitespace-nowrap">{{ slotProps.option.label }}</span>
             <Badge
-              v-if="slotProps.option.value === 'batch'"
+              v-if="slotProps.option.value === 'selection'"
               :value="items.length"
               size="small"
-              :class="{ invisible: items.length === 0 }"
             />
           </template>
         </SelectButton>
+      </template>
+      <template #center>
+        <!-- Useless on the sheets: each one keeps the store it was generated for -->
         <Select
+          v-if="tab !== 'print'"
           v-model="storeId"
           :options="stores"
           optionLabel="name"
           optionValue="id"
           placeholder="Magasin"
-          class="w-64"
+          :disabled="tab === 'selection' && items.length === 0"
+          class="w-44 text-sm"
         />
       </template>
-    </AppNav>
+      <template #right>
+        <Button
+          v-if="tab === 'selection'"
+          label="Vider"
+          icon="oi oi-trash"
+          severity="secondary"
+          outlined
+          size="small"
+          :disabled="items.length === 0"
+          @click="onClear"
+        />
+        <Button
+          v-if="tab === 'selection'"
+          label="Générer"
+          icon="oi oi-bolt"
+          size="small"
+          :disabled="items.length === 0 || !store"
+          :loading="generating"
+          @click="onGenerate"
+        />
+      </template>
+    </AppToolbar>
 
-    <main class="flex-1 min-h-0 px-6 py-6 flex flex-col">
+    <main class="flex-1 min-h-0 px-6 py-4 flex flex-col">
       <!-- ------------------------------------------------------------------ -->
       <!-- Articles -->
       <DataTable
@@ -135,7 +221,7 @@ watch(stores, (value) => {
             <Tag
               v-if="slotProps.data.details.color"
               :value="slotProps.data.details.color"
-              :style="getColorStyle(slotProps.data.details.color)"
+              :style="getColorStyle(getColorCode(slotProps.data.details.color))"
             />
             <span v-else>{{ slotProps.data.details.taste }}</span>
           </template>
@@ -160,9 +246,9 @@ watch(stores, (value) => {
       </DataTable>
 
       <!-- ------------------------------------------------------------------ -->
-      <!-- Batch -->
+      <!-- Selection -->
       <DataTable
-        v-else-if="items.length > 0"
+        v-else-if="tab === 'selection' && items.length > 0"
         :value="items"
         dataKey="article.id"
         size="small"
@@ -182,7 +268,7 @@ watch(stores, (value) => {
             <Tag
               v-if="slotProps.data.article.details.color"
               :value="slotProps.data.article.details.color"
-              :style="getColorStyle(slotProps.data.article.details.color)"
+              :style="getColorStyle(getColorCode(slotProps.data.article.details.color))"
             />
             <span v-else>{{ slotProps.data.article.details.taste }}</span>
           </template>
@@ -219,14 +305,25 @@ watch(stores, (value) => {
         </Column>
       </DataTable>
 
-      <!-- Empty batch: a message instead of an empty table -->
-      <div v-else class="flex-1 flex flex-col items-center justify-center gap-3 text-slate-400">
+      <!-- Empty selection: a message instead of an empty table.
+           Centered, then raised by 64px (pb-32), because an exactly centered block looks too low -->
+      <div
+        v-else-if="tab === 'selection'"
+        class="flex-1 flex flex-col items-center justify-center pb-32 gap-3 text-slate-400"
+      >
         <i class="oi oi-tags text-4xl"></i>
         <span class="font-medium text-slate-600">Aucun article sélectionné</span>
-        <span class="text-sm">
-          Saisissez une quantité dans l'onglet Articles pour ajouter des étiquettes
-        </span>
       </div>
+
+      <!-- ------------------------------------------------------------------ -->
+      <!-- Generated sheets -->
+      <LabelBatches
+        v-else
+        :batches="batches"
+        :excluded="excluded"
+        :excludedStoreName="excludedStoreName"
+        @open="openPrint"
+      />
     </main>
   </div>
 </template>

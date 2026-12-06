@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import ArticlesView from '@/views/ArticlesView.vue'
 import InventoriesView from '@/views/InventoriesView.vue'
+import LabelsPrintView from '@/views/LabelsPrintView.vue'
 import LabelsView from '@/views/LabelsView.vue'
 import LoginView from '@/views/LoginView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
@@ -27,6 +28,12 @@ const router = createRouter({
       path: '/labels',
       name: 'labels',
       component: LabelsView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/labels/print/:batchId/:sheetNumber',
+      name: 'labels-print',
+      component: LabelsPrintView,
       meta: { requiresAuth: true },
     },
     // catch-all: must stay last
