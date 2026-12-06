@@ -8,39 +8,51 @@ import LabelsView from '@/views/LabelsView.vue'
 import LoginView from '@/views/LoginView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    requiresAuth?: boolean
+    // Browser tab title, before " · Dashboard"
+    title?: string
+  }
+}
+
+const APP_NAME = 'Dashboard'
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: '/', name: 'login', component: LoginView },
+    { path: '/', name: 'login', component: LoginView, meta: { title: 'Connexion' } },
     {
       path: '/articles',
       name: 'articles',
       component: ArticlesView,
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, title: 'Articles' },
     },
     {
       path: '/inventories',
       name: 'inventories',
       component: InventoriesView,
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, title: 'Inventaires' },
     },
     {
       path: '/labels',
       name: 'labels',
       component: LabelsView,
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, title: 'Étiquettes' },
     },
     {
       path: '/labels/print/:batchId/:sheetNumber',
       name: 'labels-print',
       component: LabelsPrintView,
-      meta: { requiresAuth: true },
+      // Replaced by the page once the sheet is loaded ("Petit 2/3 · Magasin")
+      meta: { requiresAuth: true, title: 'Impression' },
     },
     // catch-all: must stay last
     {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: NotFoundView,
+      meta: { title: 'Page introuvable' },
     },
   ],
 })
@@ -54,6 +66,10 @@ router.beforeEach((to) => {
   if (to.name === 'login' && auth.isLoggedIn) {
     return { name: 'articles' }
   }
+})
+
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title} · ${APP_NAME}` : APP_NAME
 })
 
 export default router

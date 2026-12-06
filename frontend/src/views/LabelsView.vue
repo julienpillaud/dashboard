@@ -8,7 +8,6 @@ import InputIcon from 'openvue/inputicon'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
-import Tag from 'openvue/tag'
 import { useConfirm } from 'openvue/useconfirm'
 import { useToast } from 'openvue/usetoast'
 import { computed, ref, watch } from 'vue'
@@ -16,24 +15,32 @@ import { useRouter } from 'vue-router'
 
 import AppNav from '@/components/AppNav.vue'
 import AppToolbar from '@/components/AppToolbar.vue'
+import ArticleColorTasteTag from '@/components/ArticleColorTasteTag.vue'
 import LabelBatches from '@/components/labels/LabelBatches.vue'
-import { useArticleDetailOptions } from '@/composables/useArticleDetailOptions'
 import { PAGE_SIZE_OPTIONS, useArticlesSearch } from '@/composables/useArticlesSearch'
 import { useLabelBatches } from '@/composables/useLabelBatches'
 import { useLabelSelection } from '@/composables/useLabelSelection'
 import { useStores } from '@/composables/useStores'
 import type { Article } from '@/types/articles'
-import { getColorStyle } from '@/utils/colors'
 import { formatCurrency, formatVolume } from '@/utils/format'
 // =============================================================================
 // State
-const { articles, total, loading, search, pageSize, first, onSearch, clearSearch, onPageChange } =
-  useArticlesSearch()
+const {
+  articles,
+  total,
+  loading,
+  loaded,
+  search,
+  pageSize,
+  first,
+  onSearch,
+  clearSearch,
+  onPageChange,
+} = useArticlesSearch()
 const { items, getQuantity, setQuantity, clear } = useLabelSelection()
 const { batches, generating, excluded, excludedStoreName, fetchBatches, generate } =
   useLabelBatches()
 const { stores } = useStores()
-const { getColorCode } = useArticleDetailOptions()
 const storeId = ref<string>()
 const store = computed(() => stores.value.find((value) => value.id === storeId.value))
 const router = useRouter()
@@ -191,8 +198,17 @@ watch(stores, (value) => {
     <main class="flex-1 min-h-0 px-6 py-4 flex flex-col">
       <!-- ------------------------------------------------------------------ -->
       <!-- Articles -->
+      <!-- Same empty state as the articles page -->
+      <div
+        v-if="tab === 'articles' && loaded && total === 0"
+        class="flex-1 flex flex-col items-center justify-center pb-32 gap-3 text-slate-400"
+      >
+        <i class="oi oi-barcode text-4xl"></i>
+        <span class="font-medium text-slate-600">Aucun article trouvé</span>
+      </div>
+
       <DataTable
-        v-if="tab === 'articles'"
+        v-else-if="tab === 'articles'"
         :value="articles"
         dataKey="id"
         size="small"
@@ -218,12 +234,7 @@ watch(stores, (value) => {
         </Column>
         <Column header="Couleur / Saveur">
           <template #body="slotProps">
-            <Tag
-              v-if="slotProps.data.details.color"
-              :value="slotProps.data.details.color"
-              :style="getColorStyle(getColorCode(slotProps.data.details.color))"
-            />
-            <span v-else>{{ slotProps.data.details.taste }}</span>
+            <ArticleColorTasteTag :details="slotProps.data.details" />
           </template>
         </Column>
         <Column header="Prix TTC">
@@ -265,12 +276,7 @@ watch(stores, (value) => {
         </Column>
         <Column header="Couleur / Saveur">
           <template #body="slotProps">
-            <Tag
-              v-if="slotProps.data.article.details.color"
-              :value="slotProps.data.article.details.color"
-              :style="getColorStyle(getColorCode(slotProps.data.article.details.color))"
-            />
-            <span v-else>{{ slotProps.data.article.details.taste }}</span>
+            <ArticleColorTasteTag :details="slotProps.data.article.details" />
           </template>
         </Column>
         <Column header="Prix TTC">

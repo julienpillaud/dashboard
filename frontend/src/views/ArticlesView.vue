@@ -9,11 +9,11 @@ import Tag from 'openvue/tag'
 import { ref } from 'vue'
 
 import AppNav from '@/components/AppNav.vue'
+import AppToolbar from '@/components/AppToolbar.vue'
+import ArticleColorTasteTag from '@/components/ArticleColorTasteTag.vue'
 import ArticleFormDialog from '@/components/ArticleFormDialog.vue'
-import { useArticleDetailOptions } from '@/composables/useArticleDetailOptions'
 import { PAGE_SIZE_OPTIONS, useArticlesSearch } from '@/composables/useArticlesSearch'
 import type { Article } from '@/types/articles'
-import { getColorStyle } from '@/utils/colors'
 import { formatNumber, formatPercent, formatCurrency, formatVolume } from '@/utils/format'
 import {
   getMarginAmount,
@@ -21,12 +21,14 @@ import {
   getMarginAmountSeverity,
   getMarginRateSeverity,
 } from '@/utils/margins'
+import { NUMBER_COLUMN } from '@/utils/tables'
 // =============================================================================
 // State
 const {
   articles,
   total,
   loading,
+  loaded,
   search,
   pageSize,
   first,
@@ -35,7 +37,6 @@ const {
   clearSearch,
   onPageChange,
 } = useArticlesSearch()
-const { getColorCode } = useArticleDetailOptions()
 const expandedRows = ref({})
 const dialogVisible = ref(false)
 
@@ -84,13 +85,26 @@ const openCreateDialog = () => {
           <InputIcon v-show="search" class="oi oi-times cursor-pointer" @click="clearSearch" />
         </IconField>
       </template>
-      <template #actions>
-        <Button label="Nouveau" @click="openCreateDialog" />
-      </template>
     </AppNav>
 
-    <main class="flex-1 min-h-0 px-6 py-6">
+    <AppToolbar>
+      <template #right>
+        <Button label="Nouveau" icon="oi oi-plus" size="small" @click="openCreateDialog" />
+      </template>
+    </AppToolbar>
+
+    <main class="flex-1 min-h-0 px-6 py-4 flex flex-col">
+      <!-- Same empty state as the other pages: centered, then raised by 64px (pb-32) -->
+      <div
+        v-if="loaded && total === 0"
+        class="flex-1 flex flex-col items-center justify-center pb-32 gap-3 text-slate-400"
+      >
+        <i class="oi oi-barcode text-4xl"></i>
+        <span class="font-medium text-slate-600">Aucun article trouvé</span>
+      </div>
+
       <DataTable
+        v-else
         v-model:expandedRows="expandedRows"
         :value="articles"
         dataKey="id"
@@ -109,13 +123,13 @@ const openCreateDialog = () => {
         :rowClass="() => 'cursor-pointer'"
         scrollable
         scrollHeight="flex"
-        class="h-full"
+        class="flex-1 min-h-0"
       >
         <Column expander style="width: 3rem" />
         <Column field="name" header="Nom"></Column>
         <Column field="category" header="Catégorie"></Column>
         <!-- Alcool -->
-        <Column field="details.alcohol_by_volume" header="Alcool">
+        <Column field="details.alcohol_by_volume" header="Alcool" :pt="NUMBER_COLUMN">
           <template #body="slotProps">
             {{
               slotProps.data.details.alcohol_by_volume
@@ -143,33 +157,27 @@ const openCreateDialog = () => {
                   :src="`https://flagcdn.com/${slotProps.data.details.origin.code.toLowerCase()}.svg`"
                   width="18"
                 />
-                <span class="text-base">{{ slotProps.data.details.origin?.name }}</span>
+                <span>{{ slotProps.data.details.origin?.name }}</span>
               </div>
             </Tag>
           </template>
         </Column>
-        <!-- Couleur -->
-        <Column field="details.color" header="Couleur">
+        <!-- Couleur / Saveur -->
+        <Column header="Couleur / Saveur">
           <template #body="slotProps">
-            <Tag
-              v-if="slotProps.data.details.color"
-              :value="slotProps.data.details.color"
-              :style="getColorStyle(getColorCode(slotProps.data.details.color))"
-            />
+            <ArticleColorTasteTag :details="slotProps.data.details" />
           </template>
         </Column>
-        <!-- Saveur -->
-        <Column field="details.taste" header="Saveur"></Column>
         <!-- Fournisseur -->
         <Column field="distributor" header="Fournisseur"></Column>
         <!-- Prix HT -->
-        <Column field="total_cost" header="Prix HT">
+        <Column field="total_cost" header="Prix HT" :pt="NUMBER_COLUMN">
           <template #body="slotProps">
             {{ formatCurrency(slotProps.data.total_cost, 4) }}
           </template>
         </Column>
         <!-- TVA -->
-        <Column field="tax_rate" header="TVA">
+        <Column field="tax_rate" header="TVA" :pt="NUMBER_COLUMN">
           <template #body="slotProps">
             {{ formatPercent(slotProps.data.tax_rate) }}
           </template>

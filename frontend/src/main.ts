@@ -38,6 +38,14 @@ const MyPreset = definePreset(Aura, {
       paddingY: '0.375rem',
     },
   },
+  components: {
+    // Slightly lighter tags (Aura default: 700), less heavy next to the table text
+    tag: {
+      root: {
+        fontWeight: '600',
+      },
+    },
+  },
 })
 
 app.use(OpenVue, {
