@@ -1,12 +1,12 @@
 """Simulated POS stored in MongoDB (development only).
 
-It behaves like TactillManager, but its state lives in a dedicated database
-(FAKE_POS_DATABASE) instead of the real POS: what the app writes is stored,
-and read back by the synchronization.
+It behaves like TactillManager, but its state lives in MongoDB instead of the
+real POS: what the app writes is stored, and read back by the synchronization.
 
-Each collection (articles, categories, taxes) holds raw entities, with the id
-of the store they belong to (store_id). Edit them directly to simulate a
-change made in the POS.
+Like the real POS, each store has its own: one database per store, named after
+its slug (fake_pos_pessac...). Each one holds raw entities, as Tactill returns
+them (articles, categories, taxes). Edit them directly to simulate a change
+made in the POS of that store.
 """
 
 import datetime
@@ -19,22 +19,26 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.database import AsyncDatabase
 from tactill import TactillColor
 
-from app.domain.articles.entities import RawArticle
+from app.domain.articles.entities.pos import RawArticle
 from app.domain.categories.entities import RawCategory
 from app.domain.protocols import POSError, POSManagerProtocol
 from app.domain.taxes.entities import RawTax
 
-FAKE_POS_DATABASE = "fake_pos"
+FAKE_POS_DATABASE_PREFIX = "fake_pos_"
+
+
+def get_fake_pos_database_name(store_slug: str) -> str:
+    return f"{FAKE_POS_DATABASE_PREFIX}{store_slug}"
 
 
 def to_raw_fields(document: MongoDocument) -> dict[str, Any]:
-    return {k: v for k, v in document.items() if k not in {"_id", "store_id"}}
+    return {k: v for k, v in document.items() if k != "_id"}
 
 
 class FakePOSManager(POSManagerProtocol):
-    def __init__(self, database: AsyncDatabase[MongoDocument], store_id: str) -> None:
+    def __init__(self, database: AsyncDatabase[MongoDocument]) -> None:
+        # The database of the fake POS of one store
         self.database = database
-        self.store_id = store_id
 
     async def _find(
         self,
@@ -45,7 +49,7 @@ class FakePOSManager(POSManagerProtocol):
     ) -> list[MongoDocument]:
         # Same default as Tactill: deleted (deprecated) entities are excluded
         cursor = self.database[collection].find(
-            {"store_id": self.store_id, "deprecated": False, **query},
+            {"deprecated": False, **query},
             skip=skip,
             limit=limit,
         )
@@ -109,9 +113,7 @@ class FakePOSManager(POSManagerProtocol):
             full_price=float(price),
             stock_quantity=0,
         )
-        await self.database["articles"].insert_one(
-            {"store_id": self.store_id, **article.model_dump()}
-        )
+        await self.database["articles"].insert_one(article.model_dump())
         return article
 
     async def update_article(
@@ -123,7 +125,7 @@ class FakePOSManager(POSManagerProtocol):
         price: Decimal,
     ) -> RawArticle:
         document = await self.database["articles"].find_one_and_update(
-            {"store_id": self.store_id, "id": article_id},
+            {"id": article_id},
             {
                 "$set": {
                     "category_id": category_id,

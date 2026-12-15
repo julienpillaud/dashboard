@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from cleanstack import EntityId
 
-from app.domain.articles.entities import Article
+from app.domain.articles.entities.articles import Article
 from app.domain.categories.entities import Category, LabelFormat
 from app.domain.categories.use_cases import get_categories
 from app.domain.context import ContextProtocol

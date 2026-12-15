@@ -15,8 +15,6 @@ from tests.factories.taxes import generate_raw_tax
 pytestmark = pytest.mark.anyio
 
 DATABASE = "fake_pos_test"
-STORE_ID = "store-1"
-OTHER_STORE_ID = "store-2"
 PRICE = Decimal("30.00")
 NEW_PRICE = Decimal("32.50")
 
@@ -35,7 +33,7 @@ async def fake_pos_database(
 
 @pytest.fixture
 def manager(fake_pos_database: AsyncDatabase[MongoDocument]) -> FakePOSManager:
-    return FakePOSManager(database=fake_pos_database, store_id=STORE_ID)
+    return FakePOSManager(database=fake_pos_database)
 
 
 async def create_article(manager: FakePOSManager, name: str = "Whisky X") -> str:
@@ -58,16 +56,6 @@ async def test_created_article_is_read_back(manager: FakePOSManager) -> None:
     assert articles[0].full_price == float(PRICE)
     assert articles[0].category_id == "category-1"
     assert articles[0].taxes == ["tax-1"]
-
-
-async def test_articles_are_isolated_by_store(
-    manager: FakePOSManager,
-    fake_pos_database: AsyncDatabase[MongoDocument],
-) -> None:
-    await create_article(manager)
-    other_manager = FakePOSManager(database=fake_pos_database, store_id=OTHER_STORE_ID)
-
-    assert await other_manager.get_articles() == []
 
 
 async def test_updated_article_is_read_back(manager: FakePOSManager) -> None:
@@ -123,19 +111,14 @@ async def test_get_articles_applies_tactill_filters(
     assert await manager.get_articles() == []
 
 
-async def test_get_taxes_returns_active_taxes_of_the_store(
+async def test_get_taxes_returns_active_taxes(
     manager: FakePOSManager,
     fake_pos_database: AsyncDatabase[MongoDocument],
 ) -> None:
     tax = generate_raw_tax(rate=20.0)
     deprecated_tax = generate_raw_tax(rate=5.5, deprecated=True)
-    other_store_tax = generate_raw_tax(rate=10.0)
     await fake_pos_database["taxes"].insert_many(
-        [
-            {"store_id": STORE_ID, **tax.model_dump()},
-            {"store_id": STORE_ID, **deprecated_tax.model_dump()},
-            {"store_id": OTHER_STORE_ID, **other_store_tax.model_dump()},
-        ]
+        [tax.model_dump(), deprecated_tax.model_dump()]
     )
 
     taxes: list[RawTax] = await manager.get_taxes()

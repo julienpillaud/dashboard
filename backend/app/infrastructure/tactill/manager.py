@@ -11,7 +11,7 @@ from tactill.exceptions import (
     TactillError,
 )
 
-from app.domain.articles.entities import RawArticle
+from app.domain.articles.entities.pos import RawArticle
 from app.domain.categories.entities import RawCategory
 from app.domain.protocols import (
     POSError,

@@ -3,7 +3,7 @@ import uuid
 from fastapi import status
 from fastapi.testclient import TestClient
 
-from app.domain.articles.entities import ArticleInput
+from app.domain.articles.entities.articles import ArticleInput
 from tests.factories.factory import Factory
 from tests.mocks.pos_manager import FakePOSManager
 

@@ -8,16 +8,20 @@ from app.api.dependencies.app import QueryDomain
 from app.api.dependencies.user import get_current_user_id
 from app.api.filters import get_filters
 from app.api.search import get_search
-from app.domain.articles.entities import (
+from app.domain.articles.entities.articles import (
     Article,
     ArticleColor,
     ArticleInput,
-    ArticleSynchronizationResult,
     ArticleTaste,
+)
+from app.domain.articles.entities.pos import (
+    ArticleSynchronizationResult,
+    StorePosDifferences,
 )
 from app.domain.articles.use_cases import (
     create_article,
     get_articles,
+    get_pos_differences,
     restore_pos_articles,
     synchronize_articles,
     update_article,
@@ -82,6 +86,17 @@ async def restore_pos_articles_endpoint(
     article_id: EntityId,
 ) -> Article:
     return await domain.run(restore_pos_articles, article_id=article_id)
+
+
+@router.get(
+    "/{article_id}/pos-differences",
+    summary="Get the fields changed by hand in the POS",
+)
+async def get_pos_differences_endpoint(
+    domain: QueryDomain,
+    article_id: EntityId,
+) -> list[StorePosDifferences]:
+    return await domain.run(get_pos_differences, article_id=article_id)
 
 
 @router.post("/synchronize", summary="Synchronize articles")

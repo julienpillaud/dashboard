@@ -2,7 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from app.domain.articles.entities import Article, POSStatus
+from app.domain.articles.entities.articles import Article
+from app.domain.articles.entities.pos import POSStatus
 from app.domain.articles.pos import push_to_pos
 from app.domain.articles.references import ArticleReferences, StorePrice
 from app.domain.context import ContextProtocol

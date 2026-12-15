@@ -1,12 +1,16 @@
 import asyncio
 from decimal import Decimal
 
-from app.domain.articles.entities import (
-    Article,
+from app.domain.articles.entities.articles import MAX_ARTICLES, Article
+from app.domain.articles.entities.pos import (
     PosAction,
     POSAPIResult,
+    PosDifference,
+    PosField,
     POSResultStatus,
+    PosSnapshot,
     PosTask,
+    PosValues,
     RawArticle,
 )
 from app.domain.articles.references import ArticleReferences, StorePrice
@@ -82,10 +86,181 @@ async def fetch_pos_articles(
 ) -> list[RawArticle] | None:
     manager = await context.get_pos_manager(store)
     try:
-        return await manager.get_articles(limit=3000)
+        return await manager.get_articles(limit=MAX_ARTICLES)
     except POSError as error:
         logger.warning(f"Failed to fetch articles for store {store.name}: {error}")
         return None
+
+
+async def fetch_pos_snapshot(
+    context: ContextProtocol,
+    /,
+    stores: list[Store],
+) -> PosSnapshot:
+    """Read the articles of the POS of every store at once."""
+    results = await asyncio.gather(
+        *(fetch_pos_articles(context, store=store) for store in stores)
+    )
+
+    raws_by_store = {}
+    failed_stores = []
+    for store, raws in zip(stores, results, strict=True):
+        if raws is None:
+            failed_stores.append(store.slug)
+        else:
+            raws_by_store[str(store.id)] = {raw.id: raw for raw in raws}
+
+    return PosSnapshot(raws_by_store=raws_by_store, failed_stores=failed_stores)
+
+
+def get_expected_pos_values(
+    article: Article,
+    store_id: str,
+    category: Category | None,
+    tax: Tax | None,
+) -> PosValues | None:
+    """What the POS of a store should have for the article, from the app.
+
+    None if the category or the tax is unknown, or has no Tactill id in this
+    store: there is nothing to compare with.
+    """
+    pos_article = article.store_mapping[store_id]
+    pos_category = category.store_mapping.get(store_id) if category else None
+    pos_tax = tax.store_mapping.get(store_id) if tax else None
+    if pos_category is None or pos_tax is None:
+        logger.warning(
+            f"Cannot check {article.name} in store {pos_article.store_name}:"
+            " category or tax unknown in this POS"
+        )
+        return None
+
+    return PosValues(
+        name=article.name,
+        price=pos_article.price,
+        category_id=pos_category.id,
+        tax_id=pos_tax.id,
+    )
+
+
+def find_category_name(
+    categories: list[Category],
+    store_id: str,
+    pos_id: str,
+) -> str | None:
+    """The name of the category that has this Tactill id in a store."""
+    for category in categories:
+        pos_category = category.store_mapping.get(store_id)
+        if pos_category is not None and pos_category.id == pos_id:
+            return category.name
+
+    return None
+
+
+def find_tax_rates(taxes: list[Tax], store_id: str, pos_ids: list[str]) -> str | None:
+    """The rates of the taxes that have these Tactill ids in a store.
+
+    None if there is none, or if one of them is unknown to the app.
+    """
+    if not pos_ids:
+        return None
+
+    rates = []
+    for pos_id in pos_ids:
+        rate = None
+        for tax in taxes:
+            pos_tax = tax.store_mapping.get(store_id)
+            if pos_tax is not None and pos_tax.id == pos_id:
+                rate = tax.rate
+        if rate is None:
+            return None
+        rates.append(str(rate))
+
+    return ", ".join(rates)
+
+
+def describe_pos_differences(
+    article: Article,
+    store: Store,
+    references: ArticleReferences,
+    categories: list[Category],
+    taxes: list[Tax],
+) -> list[PosDifference]:
+    """The fields that differ between the app and the POS of a store, readable.
+
+    The POS knows the category and the tax by their Tactill ids: they are
+    shown by their name and rate in the app.
+    """
+    store_id = str(store.id)
+    pos_article = article.store_mapping[store_id]
+    raw = pos_article.raw
+    assert raw is not None, "a drifted article always has a raw"
+
+    expected = PosValues(
+        name=article.name,
+        price=pos_article.price,
+        category_id=references.category.store_mapping[store_id].id,
+        tax_id=references.tax.store_mapping[store_id].id,
+    )
+    app_values = {
+        PosField.NAME: article.name,
+        PosField.PRICE: str(pos_article.price),
+        PosField.CATEGORY: article.category,
+        PosField.TAX: str(article.tax_rate),
+    }
+    pos_values = {
+        PosField.NAME: raw.name,
+        PosField.PRICE: None if raw.full_price is None else str(raw.full_price),
+        PosField.CATEGORY: find_category_name(
+            categories=categories,
+            store_id=store_id,
+            pos_id=raw.category_id,
+        ),
+        PosField.TAX: find_tax_rates(taxes=taxes, store_id=store_id, pos_ids=raw.taxes),
+    }
+
+    differences = []
+    for field in expected.differences(raw):
+        differences.append(
+            PosDifference(field=field, app=app_values[field], pos=pos_values[field])
+        )
+
+    return differences
+
+
+def pull_from_pos(
+    article: Article,
+    pos_snapshot: PosSnapshot,
+    category: Category | None,
+    tax: Tax | None,
+) -> bool:
+    """Store in the article the raws read from the POS of each store.
+
+    Each raw is compared with the app: a change made by hand in the POS is a drift.
+    Returns True if the article changed (it must be saved). The article is not saved.
+    """
+    changed = False
+    for store_id, pos_article in article.store_mapping.items():
+        # Never created in this POS: nothing to look for
+        if pos_article.raw is None:
+            continue
+
+        # The POS did not answer, or no longer has it: left as it is
+        raw = pos_snapshot.find(store_id=store_id, pos_id=pos_article.raw.id)
+        if raw is None:
+            continue
+
+        expected = get_expected_pos_values(
+            article=article,
+            store_id=store_id,
+            category=category,
+            tax=tax,
+        )
+        # Even when the raw did not change: a drift may already be in it
+        # (changes made in the POS before drifts were detected)
+        if pos_article.apply_pos_raw(raw=raw, expected=expected):
+            changed = True
+
+    return changed
 
 
 def plan_pos_tasks(
@@ -102,7 +277,7 @@ def plan_pos_tasks(
     tasks = []
     for store, price in store_prices:
         pos_article = article.store_mapping.get(str(store.id))
-        # Never sent to the POS of this store (new article, or store added after it)
+        # Never sent to the POS of this store: new article
         if pos_article is None:
             action = PosAction.CREATE
         else:
@@ -189,7 +364,7 @@ async def push_to_pos(
     has_pos_changes: True if a field sent to the POS changed in the app
     The article is changed, not saved.
     """
-    # 1. Decide what to do in each store, and check it can be done
+    # Decide what to do in each store, and check it can be done
     tasks = plan_pos_tasks(
         article=article,
         store_prices=store_prices,
@@ -197,7 +372,7 @@ async def push_to_pos(
     )
     check_pos_references(tasks=tasks, references=references)
 
-    # 2. Do it in every store at once
+    # Do it in every store at once
     results = await asyncio.gather(
         *(
             run_pos_action(context, article=article, references=references, task=task)
@@ -205,6 +380,6 @@ async def push_to_pos(
         )
     )
 
-    # 3. Store the results in the article
+    # Store the results in the article
     for task, result in zip(tasks, results, strict=True):
         article.apply_pos_result(task=task, result=result)

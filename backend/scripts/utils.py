@@ -5,7 +5,7 @@ from typing import Any
 import httpx
 from pydantic import PositiveFloat
 
-from app.domain.articles.entities import (
+from app.domain.articles.entities.articles import (
     ArticleDeposit,
     ArticleOrigin,
     ArticleVolume,

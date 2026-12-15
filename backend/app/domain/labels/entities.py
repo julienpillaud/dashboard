@@ -4,10 +4,7 @@ from typing import Annotated
 from cleanstack import BaseEntity, EntityId
 from pydantic import BaseModel, Field, PositiveInt
 
-from app.domain.articles.entities import (
-    Article,
-    ArticleDetails,
-)
+from app.domain.articles.entities.articles import Article, ArticleDetails
 from app.domain.categories.entities import LabelFormat
 from app.domain.entities import DateTime, DecimalType
 

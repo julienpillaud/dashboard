@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.domain.articles.entities import PosAction, PosTask
+from app.domain.articles.entities.pos import PosAction, PosTask
 from app.domain.articles.pos import check_pos_references
 from app.domain.articles.references import ArticleReferences
 from app.domain.exceptions import UnprocessableContentError

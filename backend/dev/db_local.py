@@ -1,12 +1,14 @@
-"""Copy the remote database into the local MongoDB, without the Tactill API keys.
+"""Prepare the local databases: a copy of the remote one, and the fake POS.
 
-The remote database is the one described in backend/.env (MONGO_USER,
-MONGO_PASSWORD, MONGO_HOST or LEGACY_URI), whatever the value of MONGO_LOCAL.
-The local database (same name) is replaced: documents and indexes.
-The fake POS is then filled from it (see dev.seed_fake_pos).
+1. Copy the remote database into the local MongoDB (documents and indexes).
+   The remote database is the one described in backend/.env (MONGO_USER,
+   MONGO_PASSWORD, MONGO_HOST or LEGACY_URI), whatever the value of MONGO_LOCAL.
+   The local database (same name) is replaced.
+2. Remove the Tactill API keys: the local copy can never reach the real POS.
+3. Fill the fake POS of each store from it (see dev.seed_fake_pos).
 
-Usage (from backend/): uv run python -m dev.db_copy
-Requires the local MongoDB container to be running (just dev).
+Run it again to start over from a clean state (after simulating changes).
+Usage: just db-local (starts the local MongoDB container first)
 """
 
 import logging
@@ -19,7 +21,7 @@ from pymongo.database import Database
 from app.core.settings import Settings
 from dev.seed_fake_pos import seed_fake_pos
 
-logger = logging.getLogger("dev.db_copy")
+logger = logging.getLogger("dev.db_local")
 
 # Documents are copied as raw BSON: no decoding, so no type is altered
 RAW_CODEC_OPTIONS = CodecOptions(document_class=RawBSONDocument)

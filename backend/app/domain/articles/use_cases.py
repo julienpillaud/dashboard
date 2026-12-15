@@ -1,4 +1,3 @@
-import asyncio
 import datetime
 import uuid
 
@@ -11,12 +10,18 @@ from cleanstack import (
     SortOrder,
 )
 
-from app.domain.articles.entities import (
-    Article,
-    ArticleInput,
+from app.domain.articles.entities.articles import MAX_ARTICLES, Article, ArticleInput
+from app.domain.articles.entities.pos import (
     ArticleSynchronizationResult,
+    POSStatus,
+    StorePosDifferences,
 )
-from app.domain.articles.pos import fetch_pos_articles, push_to_pos
+from app.domain.articles.pos import (
+    describe_pos_differences,
+    fetch_pos_snapshot,
+    pull_from_pos,
+    push_to_pos,
+)
 from app.domain.articles.references import (
     get_article_references,
     get_current_store_prices,
@@ -153,47 +158,84 @@ async def restore_pos_articles(
     return article
 
 
+async def get_pos_differences(
+    context: ContextProtocol,
+    /,
+    article_id: EntityId,
+) -> list[StorePosDifferences]:
+    """The fields changed by hand in the POS, for each store where it drifted.
+
+    Other statuses have nothing to compare: their issue is known.
+    """
+    article = await context.article_repository.get_by_id(article_id)
+    if not article:
+        raise NotFoundError(f"Article '{article_id}' not found")
+
+    references = await get_article_references(
+        context,
+        category=article.category,
+        tax_rate=article.tax_rate,
+    )
+    categories = await context.category_repository.get_all()
+    taxes = await context.tax_repository.get_all()
+
+    store_differences = []
+    for store in references.stores:
+        if article.store_mapping[str(store.id)].status != POSStatus.DRIFTED:
+            continue
+
+        differences = describe_pos_differences(
+            article=article,
+            store=store,
+            references=references,
+            categories=categories,
+            taxes=taxes,
+        )
+        store_differences.append(
+            StorePosDifferences(
+                store_id=str(store.id),
+                store_name=store.name,
+                differences=differences,
+            )
+        )
+
+    return store_differences
+
+
 async def synchronize_articles(
     context: ContextProtocol,
     /,
 ) -> ArticleSynchronizationResult:
+    """Update each article with what the POS of each store has.
+
+    The articles are found by their POS id. A POS that does not answer is
+    reported, and an article missing from a POS is left as it is.
+    A change made by hand in the POS is detected as a drift.
+    """
     stores = await get_stores(context)
-    results = await asyncio.gather(
-        *(fetch_pos_articles(context, store=store) for store in stores)
-    )
-
-    failed_stores = []
-    raws_by_store = {}
-    for store, result in zip(stores, results, strict=True):
-        if result is None:
-            failed_stores.append(store.slug)
-            continue
-
-        raws_by_store[str(store.id)] = {raw.id: raw for raw in result}
+    pos_snapshot = await fetch_pos_snapshot(context, stores=stores)
 
     articles = await context.article_repository.get_all(
-        pagination=Pagination(size=3000)
+        pagination=Pagination(size=MAX_ARTICLES)
     )
+    categories = await context.category_repository.get_all()
+    categories_by_name = {category.name: category for category in categories}
+    taxes = await context.tax_repository.get_all()
+    taxes_by_rate = {tax.rate: tax for tax in taxes}
+
     updated_articles = []
     for article in articles.items:
-        updated_raws = {}
-        for store_id, pos_article in article.store_mapping.items():
-            if pos_article.raw is None:
-                continue
-
-            raw = raws_by_store.get(store_id, {}).get(pos_article.raw.id)
-            if raw is None:
-                continue
-
-            if pos_article.raw != raw:
-                updated_raws[store_id] = raw
-
-        if updated_raws:
-            article.synchronize_store_mapping(updated_raws)
+        changed = pull_from_pos(
+            article=article,
+            pos_snapshot=pos_snapshot,
+            category=categories_by_name.get(article.category),
+            tax=taxes_by_rate.get(article.tax_rate),
+        )
+        if changed:
             updated_articles.append(article)
 
     await context.article_repository.update_many(updated_articles)
     return ArticleSynchronizationResult(
         updated=len(updated_articles),
-        failed_stores=failed_stores,
+        failed_stores=pos_snapshot.failed_stores,
     )

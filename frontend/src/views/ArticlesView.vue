@@ -8,18 +8,22 @@ import InputIcon from 'openvue/inputicon'
 import InputText from 'openvue/inputtext'
 import SelectButton from 'openvue/selectbutton'
 import Tag from 'openvue/tag'
+import { useToast } from 'openvue/usetoast'
 import { onMounted, ref, watch } from 'vue'
 
 import AnomalyDrawer from '@/components/AnomalyDrawer.vue'
 import AppNav from '@/components/AppNav.vue'
+import AppOverlay from '@/components/AppOverlay.vue'
 import AppToolbar from '@/components/AppToolbar.vue'
 import ArticleColorTasteTag from '@/components/ArticleColorTasteTag.vue'
 import ArticleFormDialog from '@/components/ArticleFormDialog.vue'
 import CategoryTag from '@/components/CategoryTag.vue'
+import PosStatusTag from '@/components/PosStatusTag.vue'
 import { useAnomalies } from '@/composables/useAnomalies'
 import { PAGE_SIZE_OPTIONS, useArticlesSearch } from '@/composables/useArticlesSearch'
 import { useStores } from '@/composables/useStores'
-import type { Article } from '@/types/articles'
+import api from '@/services/api'
+import type { Article, PosStatus } from '@/types/articles'
 import { formatNumber, formatPercent, formatCurrency, formatVolume } from '@/utils/format'
 import {
   getMarginAmount,
@@ -51,7 +55,9 @@ const {
   fetchAnomalies,
 } = useAnomalies()
 const { stores } = useStores()
+const toast = useToast()
 const expandedRows = ref({})
+const synchronizing = ref(false)
 const dialogVisible = ref(false)
 
 const selectedArticle = ref<Article | null>(null)
@@ -85,6 +91,41 @@ const onAnomalyFixed = () => {
   fetchAnomalies()
 }
 
+// Reads every POS: refreshes the stocks and detects the changes made by hand in a POS
+const synchronize = async () => {
+  synchronizing.value = true
+  try {
+    const result = (await api.post('/articles/synchronize')).data
+    toast.add({
+      severity: 'success',
+      summary: 'Synchronisation terminée',
+      detail: `${result.updated} article(s) mis à jour`,
+      life: 5000,
+    })
+    // The API gives the slugs of the stores whose POS did not answer
+    for (const slug of result.failed_stores) {
+      const store = stores.value.find((value) => value.slug === slug)
+      toast.add({
+        severity: 'warn',
+        summary: 'Caisse injoignable',
+        detail: store?.name ?? slug,
+      })
+    }
+    fetchArticles()
+    fetchAnomalies()
+  } catch (e) {
+    console.error(e)
+    toast.add({
+      severity: 'error',
+      summary: 'Erreur',
+      detail: 'La synchronisation a échoué',
+      life: 5000,
+    })
+  } finally {
+    synchronizing.value = false
+  }
+}
+
 const mappingToRows = (parent: Article) =>
   Object.entries(parent.store_mapping ?? {}).map(([key, article]) => {
     const input = {
@@ -99,6 +140,16 @@ const mappingToRows = (parent: Article) =>
       marginRate: getMarginRate(input),
     }
   })
+
+// The issues of an article, in the order of the stores: each one once, even in several stores
+const getAnomalyStatuses = (article: Article) => {
+  const result: PosStatus[] = []
+  for (const store of stores.value) {
+    const status = article.store_mapping[store.id]?.status
+    if (status && status !== 'synced' && !result.includes(status)) result.push(status)
+  }
+  return result
+}
 
 const onRowClick = (event: DataTableRowClickEvent) => {
   selectedArticle.value = event.data
@@ -175,8 +226,19 @@ watch(anomalies, (value) => {
           </template>
         </SelectButton>
       </template>
+      <!-- Both tabs: the synchronization updates the articles (stocks) and the anomalies -->
       <template #right>
-        <Button label="Nouveau" icon="oi oi-plus" size="small" @click="openCreateDialog" />
+        <div class="flex items-center gap-2">
+          <Button
+            label="Synchroniser"
+            icon="oi oi-sync"
+            severity="secondary"
+            size="small"
+            :loading="synchronizing"
+            @click="synchronize"
+          />
+          <Button label="Nouveau" icon="oi oi-plus" size="small" @click="openCreateDialog" />
+        </div>
       </template>
     </AppToolbar>
 
@@ -326,7 +388,7 @@ watch(anomalies, (value) => {
            Card like the inventories, narrower than the page (only a few columns) -->
       <div
         v-else-if="!anomaliesLoaded || anomalies.length > 0"
-        class="min-h-0 w-full max-w-4xl mx-auto flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+        class="min-h-0 w-full max-w-6xl mx-auto flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
       >
         <DataTable
           :value="anomalies"
@@ -345,6 +407,17 @@ watch(anomalies, (value) => {
           <Column field="category" header="Catégorie">
             <template #body="slotProps">
               <CategoryTag :category="slotProps.data.category" />
+            </template>
+          </Column>
+          <Column header="Anomalies">
+            <template #body="slotProps">
+              <div class="flex flex-wrap gap-1">
+                <PosStatusTag
+                  v-for="status in getAnomalyStatuses(slotProps.data)"
+                  :key="status"
+                  :status="status"
+                />
+              </div>
             </template>
           </Column>
           <!-- Shows that a click on the row opens the details -->
@@ -377,5 +450,8 @@ watch(anomalies, (value) => {
       :article="selectedArticle"
       @saved="onArticleSaved"
     />
+
+    <!-- Blocks every interaction: a change made meanwhile could be overwritten -->
+    <AppOverlay v-if="synchronizing" message="Synchronisation avec les caisses…" />
   </div>
 </template>

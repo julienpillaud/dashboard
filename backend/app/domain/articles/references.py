@@ -3,7 +3,7 @@ from typing import NamedTuple
 
 from cleanstack import EntityId
 
-from app.domain.articles.entities import Article
+from app.domain.articles.entities.articles import Article
 from app.domain.categories.entities import Category
 from app.domain.context import ContextProtocol
 from app.domain.exceptions import NotFoundError, UnprocessableContentError
@@ -69,15 +69,10 @@ def get_current_store_prices(
     article: Article,
     stores: list[Store],
 ) -> list[StorePrice]:
-    """Pair each store with the price stored in the article.
-
-    Stores the article has no price for (added after it) are left out:
-    there is no price to send to their POS.
-    """
+    """Pair each store with the price stored in the article."""
     store_prices = []
     for store in stores:
-        pos_article = article.store_mapping.get(str(store.id))
-        if pos_article is not None:
-            store_prices.append(StorePrice(store=store, price=pos_article.price))
+        price = article.store_mapping[str(store.id)].price
+        store_prices.append(StorePrice(store=store, price=price))
 
     return store_prices

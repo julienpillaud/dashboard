@@ -1,6 +1,7 @@
 from decimal import Decimal
 
-from app.domain.articles.entities import Article, PosAction, POSStatus, PosTask
+from app.domain.articles.entities.articles import Article
+from app.domain.articles.entities.pos import PosAction, POSStatus, PosTask
 from app.domain.articles.pos import plan_pos_tasks
 from app.domain.articles.references import StorePrice
 from app.domain.stores.entities import Store
@@ -91,15 +92,17 @@ def test_update_only_the_store_whose_price_changed() -> None:
     ]
 
 
-def test_create_in_store_unknown_to_the_article() -> None:
-    # New article, or store added after it: never sent to this POS
+def test_create_in_every_store_for_a_new_article() -> None:
+    # New article: never sent to any POS yet
     stores = [generate_store() for _ in range(3)]
-    article = build_article(stores[:2])
+    article = build_article(stores=[])
 
     tasks = plan_pos_tasks(
         article=article,
         store_prices=same_prices(stores),
-        has_pos_changes=False,
+        has_pos_changes=True,
     )
 
-    assert tasks == [PosTask(store=stores[2], action=PosAction.CREATE, price=PRICE)]
+    assert tasks == [
+        PosTask(store=store, action=PosAction.CREATE, price=PRICE) for store in stores
+    ]

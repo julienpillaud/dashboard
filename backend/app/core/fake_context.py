@@ -7,17 +7,18 @@ from app.core.context import Context
 from app.core.protocols import UnitOfWorkProtocol
 from app.domain.protocols import POSManagerProtocol
 from app.domain.stores.entities import Store
-from app.infrastructure.fake_pos.manager import FAKE_POS_DATABASE, FakePOSManager
+from app.infrastructure.fake_pos.manager import (
+    FakePOSManager,
+    get_fake_pos_database_name,
+)
 from app.infrastructure.mongo.uow import MongoUnitOfWork
 from app.infrastructure.tactill.factory import TactillClientFactory
 
 
 class FakeContext(Context):
     async def get_pos_manager(self, store: Store) -> POSManagerProtocol:
-        return FakePOSManager(
-            database=self.resource.client[FAKE_POS_DATABASE],
-            store_id=str(store.id),
-        )
+        database_name = get_fake_pos_database_name(store.slug)
+        return FakePOSManager(database=self.resource.client[database_name])
 
 
 class FakeContextProvider:

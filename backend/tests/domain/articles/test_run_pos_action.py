@@ -2,12 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from app.domain.articles.entities import (
-    Article,
-    PosAction,
-    POSResultStatus,
-    PosTask,
-)
+from app.domain.articles.entities.articles import Article
+from app.domain.articles.entities.pos import PosAction, POSResultStatus, PosTask
 from app.domain.articles.pos import run_pos_action
 from app.domain.articles.references import ArticleReferences
 from app.domain.context import ContextProtocol

@@ -19,7 +19,8 @@ from pymongo import DeleteOne, ReplaceOne
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.domain.articles.entities import Article, POSStatus
+from app.domain.articles.entities.articles import Article
+from app.domain.articles.entities.pos import POSStatus
 from app.domain.articles.repository import ArticleRepositoryProtocol
 
 ACCENT_VARIANTS = {

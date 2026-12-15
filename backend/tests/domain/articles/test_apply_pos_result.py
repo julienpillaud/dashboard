@@ -1,7 +1,7 @@
 from decimal import Decimal
 
-from app.domain.articles.entities import (
-    Article,
+from app.domain.articles.entities.articles import Article
+from app.domain.articles.entities.pos import (
     PosAction,
     POSAPIResult,
     POSResultStatus,

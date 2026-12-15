@@ -6,7 +6,7 @@ from fastapi import status
 from fastapi.testclient import TestClient
 from pymongo.synchronous.database import Database
 
-from app.domain.articles.entities import POSStatus
+from app.domain.articles.entities.pos import POSStatus
 from tests.factories.factory import Factory
 from tests.mocks.pos_manager import FakePOSManager
 

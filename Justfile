@@ -10,15 +10,15 @@ dev:
 dev-down:
     docker compose -f compose-dev.yaml down
 
-# Copy a remote database into the local MongoDB, without the Tactill API keys
+# Prepare the local databases: copy of the remote one (without Tactill API keys) and fake POS
 [working-directory('backend')]
-db-copy: dev
-    uv run python -m dev.db_copy
+db-local: dev
+    uv run python -m dev.db_local
 
-# Reset the fake POS from the local database
+# Create one case of each POS anomaly in the local data (after db-local)
 [working-directory('backend')]
-fake-pos-reset:
-    uv run python -m dev.seed_fake_pos
+anomalies:
+    uv run python -m dev.anomalies
 
 preprod:
     docker compose -f compose-preprod.yaml up -d --build

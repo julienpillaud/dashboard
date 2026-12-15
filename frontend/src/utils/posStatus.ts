@@ -1,18 +1,31 @@
 import type { PosStatus } from '@/types/articles'
 
-type PosStatusDisplay = { label: string; severity: 'danger' | 'warn'; description: string }
+// drift: a change made by hand in the POS, to avoid (stands out)
+// failure: a call of the dashboard to the POS that failed
+export type PosStatusKind = 'drift' | 'failure'
+
+type PosStatusDisplay = {
+  label: string
+  kind: PosStatusKind
+  icon: string
+}
 
 // Display of the statuses that need attention: nothing is shown for "synced"
 export const POS_STATUS_DISPLAY: Record<Exclude<PosStatus, 'synced'>, PosStatusDisplay> = {
   not_created: {
-    label: 'Absent de la caisse',
-    severity: 'danger',
-    description: "La création dans la caisse a échoué : l'article n'y est pas vendable",
+    label: 'Échec de création',
+    kind: 'failure',
+    icon: 'oi-ban',
   },
   out_of_sync: {
     label: 'Échec de mise à jour',
-    severity: 'warn',
-    description: 'La dernière modification n’a pas été envoyée : la caisse a les anciennes valeurs',
+    kind: 'failure',
+    icon: 'oi-history',
+  },
+  drifted: {
+    label: 'Modifié dans la caisse',
+    kind: 'drift',
+    icon: 'oi-user-edit',
   },
 }
 

@@ -4,7 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from cleanstack import EntityId, Pagination
 
-from app.domain.articles.entities import ArticleDeposit
+from app.domain.articles.entities.articles import ArticleDeposit
 from app.domain.articles.use_cases import synchronize_articles
 from app.domain.context import ContextProtocol
 from app.domain.entities import DecimalType
