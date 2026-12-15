@@ -51,7 +51,6 @@ class FakePOSManager(POSManagerProtocol):
         tax_id: str,
         name: str,
         price: Decimal,
-        reference: str,
     ) -> RawArticle:
         current_date = datetime.datetime.now(datetime.UTC)
         article = RawArticle(
@@ -66,7 +65,7 @@ class FakePOSManager(POSManagerProtocol):
             color=TactillColor.GREEN,
             barcode=None,
             in_stock=True,
-            reference=reference,
+            reference=None,
             full_price=price,
             stock_quantity=0,
         )
@@ -80,7 +79,6 @@ class FakePOSManager(POSManagerProtocol):
         tax_id: str,
         name: str,
         price: Decimal,
-        reference: str,
     ) -> RawArticle:
         self.update_calls.append(article_id)
         for index, existing in enumerate(self.articles):
@@ -91,7 +89,6 @@ class FakePOSManager(POSManagerProtocol):
                         "taxes": [tax_id],
                         "name": name,
                         "full_price": float(price),
-                        "reference": reference,
                         "updated_at": datetime.datetime.now(datetime.UTC),
                     }
                 )

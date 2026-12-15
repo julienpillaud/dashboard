@@ -15,7 +15,7 @@ import { useStores } from '@/composables/useStores'
 import api from '@/services/api'
 import type { Inventory } from '@/types/inventories'
 import { formatCurrency, formatDateTime } from '@/utils/format'
-import { NUMBER_COLUMN } from '@/utils/tables'
+import { CARD_TABLE_TOKENS, NUMBER_COLUMN } from '@/utils/tables'
 // =============================================================================
 // State
 // The spinner cycles through 4 colors by default: use the theme color for all of them
@@ -30,10 +30,6 @@ const SPINNER_TOKENS = {
 const TOTAL_COLUMN = {
   ...NUMBER_COLUMN,
   bodyCell: `${NUMBER_COLUMN.bodyCell} font-bold text-slate-900`,
-}
-// Light grey header row, inside the white card
-const TABLE_TOKENS = {
-  headerCell: { background: '{slate.50}' },
 }
 const { stores } = useStores()
 const storeId = ref<string>()
@@ -180,7 +176,7 @@ watch(storeId, () => {
           :loading="loading"
           scrollable
           scrollHeight="flex"
-          :dt="TABLE_TOKENS"
+          :dt="CARD_TABLE_TOKENS"
           class="flex-1 min-h-0"
         >
           <Column field="created_at" header="Date">

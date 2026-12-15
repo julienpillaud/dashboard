@@ -42,7 +42,6 @@ def test_create_article(
     assert len(fake_pos_manager.articles) == len(article_input.prices)
     for pos_article in fake_pos_manager.articles:
         assert pos_article.name == article_input.name
-        assert pos_article.reference == uuid.UUID(result["id"]).hex
 
     for store_id, price in article_input.prices.items():
         pos_article = result["store_mapping"][str(store_id)]

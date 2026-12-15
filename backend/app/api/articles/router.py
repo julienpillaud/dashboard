@@ -18,6 +18,7 @@ from app.domain.articles.entities import (
 from app.domain.articles.use_cases import (
     create_article,
     get_articles,
+    restore_pos_articles,
     synchronize_articles,
     update_article,
 )
@@ -73,6 +74,14 @@ async def update_article_endpoint(
     data: ArticleInput,
 ) -> Article:
     return await domain.run(update_article, article_id=article_id, data=data)
+
+
+@router.put("/{article_id}/pos-articles", summary="Restore the POS articles")
+async def restore_pos_articles_endpoint(
+    domain: QueryDomain,
+    article_id: EntityId,
+) -> Article:
+    return await domain.run(restore_pos_articles, article_id=article_id)
 
 
 @router.post("/synchronize", summary="Synchronize articles")

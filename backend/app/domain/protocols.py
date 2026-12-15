@@ -48,7 +48,6 @@ class POSManagerProtocol(Protocol):
         tax_id: str,
         name: str,
         price: Decimal,
-        reference: str,
     ) -> RawArticle: ...
 
     async def update_article(
@@ -58,7 +57,6 @@ class POSManagerProtocol(Protocol):
         tax_id: str,
         name: str,
         price: Decimal,
-        reference: str,
     ) -> RawArticle: ...
 
 

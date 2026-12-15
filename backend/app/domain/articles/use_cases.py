@@ -15,17 +15,15 @@ from app.domain.articles.entities import (
     Article,
     ArticleInput,
     ArticleSynchronizationResult,
-    RawArticle,
 )
-from app.domain.articles.utils import (
-    create_pos_article,
-    fetch_pos_articles,
+from app.domain.articles.pos import fetch_pos_articles, push_to_pos
+from app.domain.articles.references import (
     get_article_references,
-    update_pos_article,
+    get_current_store_prices,
+    get_store_prices,
 )
 from app.domain.context import ContextProtocol
 from app.domain.exceptions import NotFoundError
-from app.domain.stores.entities import Store
 from app.domain.stores.use_cases import get_stores
 
 
@@ -52,7 +50,12 @@ async def create_article(
     /,
     data: ArticleInput,
 ) -> Article:
-    references = await get_article_references(context, data=data)
+    references = await get_article_references(
+        context,
+        category=data.category,
+        tax_rate=data.tax_rate,
+    )
+    store_prices = get_store_prices(stores=references.stores, prices=data.prices)
 
     current_time = datetime.datetime.now(datetime.UTC)
     article = Article(
@@ -67,29 +70,14 @@ async def create_article(
         updated_at=current_time,
     )
 
-    # Create POS articles
-    results = await asyncio.gather(
-        *(
-            create_pos_article(
-                context,
-                store=store,
-                category=references.category,
-                tax=references.tax,
-                name=article.name,
-                price=data.prices[store.id],
-                reference=article.id.hex,
-            )
-            for store in references.stores
-        )
+    # Not in any POS yet: created in every store
+    await push_to_pos(
+        context,
+        article=article,
+        references=references,
+        store_prices=store_prices,
+        has_pos_changes=True,
     )
-
-    # Fill article with POS results
-    for store, result in zip(references.stores, results, strict=True):
-        article.add_store_mapping(
-            store=store,
-            price=data.prices[store.id],
-            result=result,
-        )
 
     await context.article_repository.save(article)
     return article
@@ -105,48 +93,61 @@ async def update_article(
     if not article:
         raise NotFoundError(f"Article '{article_id}' not found")
 
-    references = await get_article_references(context, data=data)
+    references = await get_article_references(
+        context,
+        category=data.category,
+        tax_rate=data.tax_rate,
+    )
+    store_prices = get_store_prices(stores=references.stores, prices=data.prices)
+
+    # Before apply_input: compares the new values with the current ones
     has_pos_changes = article.has_pos_changes(data)
 
-    # Only call the POS for stores that need it
-    # Stores where the creation failed (no raw) are skipped:
-    # retrying the creation is not handled here
-    targets: list[tuple[Store, RawArticle]] = []
-    for store in references.stores:
-        pos_article = article.store_mapping[str(store.id)]
-        if pos_article.raw and pos_article.needs_update(
-            price=data.prices[store.id],
-            has_pos_changes=has_pos_changes,
-        ):
-            targets.append((store, pos_article.raw))
-
-    # Update POS articles
-    results = await asyncio.gather(
-        *(
-            update_pos_article(
-                context,
-                article_id=raw_article.id,
-                store=store,
-                category=references.category,
-                tax=references.tax,
-                name=data.name,
-                price=data.prices[store.id],
-                reference=article.id.hex,
-            )
-            for store, raw_article in targets
-        )
-    )
-
-    # Update article in DB
+    # Before push_to_pos: the POS gets the new values of the article
     article.apply_input(data=data, current_time=datetime.datetime.now(datetime.UTC))
 
-    # Fill article with POS results
-    for (store, _), result in zip(targets, results, strict=True):
-        article.update_store_mapping(
-            store=store,
-            price=data.prices[store.id],
-            result=result,
-        )
+    await push_to_pos(
+        context,
+        article=article,
+        references=references,
+        store_prices=store_prices,
+        has_pos_changes=has_pos_changes,
+    )
+
+    await context.article_repository.update(article)
+    return article
+
+
+async def restore_pos_articles(
+    context: ContextProtocol,
+    /,
+    article_id: EntityId,
+) -> Article:
+    """Make the POS of every store match the article, as it is in the database.
+
+    Creates it where it is missing, sends it again where the last update failed,
+    and calls nothing where the POS is up to date. The article itself is not
+    changed (no new values, same updated_at): only its POS statuses.
+    """
+    article = await context.article_repository.get_by_id(article_id)
+    if not article:
+        raise NotFoundError(f"Article '{article_id}' not found")
+
+    references = await get_article_references(
+        context,
+        category=article.category,
+        tax_rate=article.tax_rate,
+    )
+    store_prices = get_current_store_prices(article=article, stores=references.stores)
+
+    # Nothing changed in the app: only the stores with an issue are called
+    await push_to_pos(
+        context,
+        article=article,
+        references=references,
+        store_prices=store_prices,
+        has_pos_changes=False,
+    )
 
     await context.article_repository.update(article)
     return article
