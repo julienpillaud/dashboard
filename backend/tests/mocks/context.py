@@ -52,3 +52,13 @@ class ContextProviderOverride:
 
     def __call__(self) -> MockContextProvider:
         return self.context_provider
+
+
+class PosOnlyContext:
+    """Context for domain tests that only need the POS of a store."""
+
+    def __init__(self, pos_manager: FakePOSManager) -> None:
+        self.pos_manager = pos_manager
+
+    async def get_pos_manager(self, store: Store) -> POSManagerProtocol:
+        return self.pos_manager

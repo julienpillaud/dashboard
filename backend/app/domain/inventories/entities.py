@@ -3,7 +3,7 @@ from typing import Annotated
 from cleanstack import BaseEntity, EntityId
 from pydantic import BaseModel, Field
 
-from app.domain.articles.entities import ArticleDeposit
+from app.domain.articles.entities.articles import ArticleDeposit
 from app.domain.entities import DateTime, DecimalType
 
 

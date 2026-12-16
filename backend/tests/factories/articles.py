@@ -7,7 +7,7 @@ from cleanstack.mongo import MongoDocument, SyncMongoRepository
 from pymongo.synchronous.client_session import ClientSession
 from pymongo.synchronous.database import Database
 
-from app.domain.articles.entities import (
+from app.domain.articles.entities.articles import (
     Article,
     ArticleColor,
     ArticleDeposit,
@@ -15,11 +15,9 @@ from app.domain.articles.entities import (
     ArticleOrigin,
     ArticleTaste,
     ArticleVolume,
-    PosArticle,
-    POSStatus,
-    RawArticle,
     VolumeUnit,
 )
+from app.domain.articles.entities.pos import PosArticle, POSStatus, RawArticle
 from app.domain.categories.entities import Category
 from app.domain.stores.entities import Store
 from app.domain.taxes.entities import Tax
@@ -134,6 +132,36 @@ def generate_raw_article(**kwargs: Any) -> RawArticle:  # noqa: ANN401
     )
 
 
+def generate_pos_article(
+    *,
+    store: Store,
+    name: str,
+    tax: Tax,
+    category: Category,
+    **kwargs: Any,  # noqa: ANN401
+) -> PosArticle:
+    status = kwargs.get("status", POSStatus.SYNCED)
+    price = kwargs.get(
+        "price",
+        faker.pydecimal(right_digits=2, positive=True, max_value=200),
+    )
+
+    # A POS article that was not created has no raw
+    raw = None
+    if status != POSStatus.NOT_CREATED:
+        # As the POS returns it after a creation: the values of the app
+        raw_fields = {"name": name, "full_price": float(price)}
+        pos_category = category.store_mapping.get(str(store.id))
+        if pos_category is not None:
+            raw_fields["category_id"] = pos_category.id
+        pos_tax = tax.store_mapping.get(str(store.id))
+        if pos_tax is not None:
+            raw_fields["taxes"] = [pos_tax.id]
+        raw = generate_raw_article(**(kwargs | raw_fields))
+
+    return PosArticle(store_name=store.name, price=price, status=status, raw=raw)
+
+
 def generate_article(
     *,
     stores: list[Store],
@@ -141,10 +169,21 @@ def generate_article(
     category: Category,
     **kwargs: Any,  # noqa: ANN401
 ) -> Article:
-    status = kwargs.get("status", POSStatus.SYNCED)
+    name = kwargs.get("name", faker.word())
+
+    store_mapping = {}
+    for store in stores:
+        store_mapping[str(store.id)] = generate_pos_article(
+            store=store,
+            name=name,
+            tax=tax,
+            category=category,
+            **kwargs,
+        )
+
     return Article(
         id=uuid.uuid7(),
-        name=kwargs.get("name", faker.word()),
+        name=name,
         category=category.name,
         total_cost=kwargs.get(
             "total_cost",
@@ -156,22 +195,7 @@ def generate_article(
             faker.company() if faker.boolean() else None,
         ),
         details=generate_article_details(**kwargs),
-        store_mapping={
-            str(store.id): PosArticle(
-                store_name=store.name,
-                price=kwargs.get(
-                    "price", faker.pydecimal(right_digits=2, positive=True)
-                ),
-                status=status,
-                # A POS article that was not created has no raw
-                raw=(
-                    None
-                    if status == POSStatus.NOT_CREATED
-                    else generate_raw_article(**kwargs)
-                ),
-            )
-            for store in stores
-        },
+        store_mapping=store_mapping,
         created_at=kwargs.get("created_at", faker.date_time()),
         updated_at=kwargs.get("updated_at", faker.date_time()),
     )

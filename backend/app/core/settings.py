@@ -12,6 +12,11 @@ class AppEnvironment(StrEnum):
     PRODUCTION = "production"
 
 
+class PosMode(StrEnum):
+    LIVE = "live"  # Real POS (Tactill)
+    FAKE = "fake"  # Simulated POS, stored in the local MongoDB (development only)
+
+
 class AppPaths(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -54,6 +59,8 @@ class Settings(BaseSettings):
     legacy_uri: str | None = None
 
     gotenberg_host: str = ""
+
+    pos_mode: PosMode = PosMode.LIVE
 
     @computed_field
     @property

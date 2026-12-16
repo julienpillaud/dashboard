@@ -16,6 +16,7 @@ import { useRouter } from 'vue-router'
 import AppNav from '@/components/AppNav.vue'
 import AppToolbar from '@/components/AppToolbar.vue'
 import ArticleColorTasteTag from '@/components/ArticleColorTasteTag.vue'
+import CategoryTag from '@/components/CategoryTag.vue'
 import LabelBatches from '@/components/labels/LabelBatches.vue'
 import { PAGE_SIZE_OPTIONS, useArticlesSearch } from '@/composables/useArticlesSearch'
 import { useLabelBatches } from '@/composables/useLabelBatches'
@@ -226,7 +227,11 @@ watch(stores, (value) => {
         class="flex-1 min-h-0"
       >
         <Column field="name" header="Nom"></Column>
-        <Column field="category" header="Catégorie"></Column>
+        <Column field="category" header="Catégorie">
+          <template #body="slotProps">
+            <CategoryTag :category="slotProps.data.category" />
+          </template>
+        </Column>
         <Column header="Volume">
           <template #body="slotProps">
             {{ formatVolume(slotProps.data.details.volume) }}
@@ -268,7 +273,11 @@ watch(stores, (value) => {
         class="flex-1 min-h-0"
       >
         <Column field="article.name" header="Nom"></Column>
-        <Column field="article.category" header="Catégorie"></Column>
+        <Column field="article.category" header="Catégorie">
+          <template #body="slotProps">
+            <CategoryTag :category="slotProps.data.article.category" />
+          </template>
+        </Column>
         <Column header="Volume">
           <template #body="slotProps">
             {{ formatVolume(slotProps.data.article.details.volume) }}

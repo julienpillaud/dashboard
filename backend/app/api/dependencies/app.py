@@ -8,8 +8,9 @@ from fastapi.templating import Jinja2Templates
 
 from app.core.context import ContextProvider
 from app.core.domain import Domain, DomainScope
+from app.core.fake_context import FakeContextProvider
 from app.core.protocols import ContextProviderProtocol, UnitOfWorkProtocol
-from app.core.settings import Settings
+from app.core.settings import PosMode, Settings
 from app.domain.protocols import PDFConverterProtocol
 from app.infrastructure.gotenberg.converter import GotenbergPDFConverter
 from app.infrastructure.mongo.uow import MongoUnitOfWork
@@ -43,8 +44,14 @@ def get_uow(request: Request) -> MongoUnitOfWork:
     return MongoUnitOfWork(resource)
 
 
-def get_context_provider(request: Request) -> ContextProviderProtocol:
-    return ContextProvider(tactill_factory=request.app.state.tactill_factory)
+def get_context_provider(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ContextProviderProtocol:
+    tactill_factory = request.app.state.tactill_factory
+    if settings.pos_mode == PosMode.FAKE:
+        return FakeContextProvider(tactill_factory=tactill_factory)
+    return ContextProvider(tactill_factory=tactill_factory)
 
 
 class DomainProvider:

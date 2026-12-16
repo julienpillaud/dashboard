@@ -2,7 +2,7 @@ from typing import Protocol
 
 from cleanstack import EntityId, FilterEntity, PaginatedResponse, Pagination, SortEntity
 
-from app.domain.articles.entities import Article
+from app.domain.articles.entities.articles import Article
 
 
 class ArticleRepositoryProtocol(Protocol):

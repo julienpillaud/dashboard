@@ -3,7 +3,7 @@ import uuid
 from fastapi import status
 from fastapi.testclient import TestClient
 
-from app.domain.articles.entities import ArticleInput
+from app.domain.articles.entities.articles import ArticleInput
 from tests.factories.factory import Factory
 from tests.mocks.pos_manager import FakePOSManager
 
@@ -42,7 +42,6 @@ def test_create_article(
     assert len(fake_pos_manager.articles) == len(article_input.prices)
     for pos_article in fake_pos_manager.articles:
         assert pos_article.name == article_input.name
-        assert pos_article.reference == uuid.UUID(result["id"]).hex
 
     for store_id, price in article_input.prices.items():
         pos_article = result["store_mapping"][str(store_id)]

@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from app.core.context import Context
 from app.core.settings import Settings
-from app.domain.articles.entities import Article
+from app.domain.articles.entities.articles import Article
 from app.domain.context import ContextProtocol
 from app.domain.exceptions import NotFoundError
 from app.domain.inventories.entities import Inventory, InventoryAmounts, InventoryRecord

@@ -8,13 +8,8 @@ from typing import Any, NamedTuple
 from cleanstack.mongo import MongoDocument
 
 from app.core.context import Context
-from app.domain.articles.entities import (
-    Article,
-    ArticleDetails,
-    PosArticle,
-    POSStatus,
-    RawArticle,
-)
+from app.domain.articles.entities.articles import Article, ArticleDetails
+from app.domain.articles.entities.pos import PosArticle, POSStatus, RawArticle
 from app.domain.categories.use_cases import get_categories
 from app.domain.context import ContextProtocol
 from app.domain.origins.entities import Origin

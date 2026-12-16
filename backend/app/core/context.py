@@ -81,6 +81,12 @@ class Context(ContextProtocol):
         return LabelBatchRepository(database=self.database, session=self.session)
 
     async def get_pos_manager(self, store: Store) -> POSManagerProtocol:
+        # Copies of the database have no API keys (see dev/db_local.py)
+        if not store.pos_api_key:
+            raise RuntimeError(
+                f"No POS API key for store {store.name}: use POS_MODE=fake"
+            )
+
         client = await self.tactill_factory.get(store.pos_api_key)
         return TactillManager(client=client)
 

@@ -11,7 +11,7 @@ from tactill.exceptions import (
     TactillError,
 )
 
-from app.domain.articles.entities import RawArticle
+from app.domain.articles.entities.pos import RawArticle
 from app.domain.categories.entities import RawCategory
 from app.domain.protocols import (
     POSError,
@@ -71,7 +71,6 @@ class TactillManager(POSManagerProtocol):
         tax_id: str,
         name: str,
         price: Decimal,
-        reference: str,
     ) -> RawArticle:
         article_create = ArticleCreate(
             category_id=category_id,
@@ -80,7 +79,6 @@ class TactillManager(POSManagerProtocol):
             icon_text="    ",
             color=TactillColor.GREEN,
             full_price=price,
-            reference=reference,
         )
         try:
             result = await self.client.articles.create(data=article_create)
@@ -96,7 +94,6 @@ class TactillManager(POSManagerProtocol):
         tax_id: str,
         name: str,
         price: Decimal,
-        reference: str,
     ) -> RawArticle:
         article_update = ArticleUpdate(
             category_id=category_id,
@@ -104,7 +101,6 @@ class TactillManager(POSManagerProtocol):
             name=name,
             color=TactillColor.GREEN,
             full_price=price,
-            reference=reference,
         )
         try:
             await self.client.articles.update(

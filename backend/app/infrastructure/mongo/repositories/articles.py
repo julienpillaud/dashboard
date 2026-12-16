@@ -19,7 +19,8 @@ from pymongo import DeleteOne, ReplaceOne
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.domain.articles.entities import Article
+from app.domain.articles.entities.articles import Article
+from app.domain.articles.entities.pos import POSStatus
 from app.domain.articles.repository import ArticleRepositoryProtocol
 
 ACCENT_VARIANTS = {
@@ -32,7 +33,20 @@ ACCENT_VARIANTS = {
     "u": "uùûüú",
     "y": "yÿý",
 }
-ALLOWED_FILTERS = ["store_id", "category", "raw.name", "status"]
+ALLOWED_FILTERS = ["store_id", "category", "raw.name", "pos_status"]
+
+# pos_status=anomaly: articles with at least one store that is not synced.
+# store_mapping keys are store ids, so the stores are turned into a list first
+POS_STATUS_ANOMALY = "anomaly"
+POS_STATUS_ANOMALY_EXPRESSION = {
+    "$anyElementTrue": {
+        "$map": {
+            "input": {"$objectToArray": "$store_mapping"},
+            "as": "store",
+            "in": {"$ne": ["$$store.v.status", POSStatus.SYNCED.value]},
+        }
+    }
+}
 
 
 def accent_insensitive_pattern(text: str) -> str:
@@ -75,9 +89,14 @@ class ArticleMongoAdapter(AsyncMongoRepository[Article]):
                     "$eq": uuid.UUID(filter_entity.value)
                 }
 
-            if filter_entity.field in {"category", "raw.name", "status"}:
+            if filter_entity.field in {"category", "raw.name"}:
                 assert isinstance(filter_entity.value, str)
                 filters_pipeline[filter_entity.field] = {"$eq": filter_entity.value}
+
+            if filter_entity.field == "pos_status":
+                if filter_entity.value != POS_STATUS_ANOMALY:
+                    raise InvalidFilterError("Invalid value")
+                filters_pipeline["$expr"] = POS_STATUS_ANOMALY_EXPRESSION
 
         return [{"$match": filters_pipeline}]
 

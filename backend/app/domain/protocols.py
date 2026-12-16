@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator
 from decimal import Decimal
 from typing import Protocol
 
-from app.domain.articles.entities import RawArticle
+from app.domain.articles.entities.pos import RawArticle
 from app.domain.categories.entities import RawCategory
 from app.domain.taxes.entities import RawTax
 
@@ -48,7 +48,6 @@ class POSManagerProtocol(Protocol):
         tax_id: str,
         name: str,
         price: Decimal,
-        reference: str,
     ) -> RawArticle: ...
 
     async def update_article(
@@ -58,7 +57,6 @@ class POSManagerProtocol(Protocol):
         tax_id: str,
         name: str,
         price: Decimal,
-        reference: str,
     ) -> RawArticle: ...
 
 

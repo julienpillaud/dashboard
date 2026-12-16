@@ -5,3 +5,8 @@ export const NUMBER_COLUMN = {
   columnHeaderContent: 'justify-end',
   bodyCell: 'text-right! tabular-nums',
 }
+
+// Light grey header row, for a table inside a white card (inventories, anomalies)
+export const CARD_TABLE_TOKENS = {
+  headerCell: { background: '{slate.50}' },
+}

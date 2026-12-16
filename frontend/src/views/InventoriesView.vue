@@ -4,36 +4,23 @@ import Button from 'openvue/button'
 import Column from 'openvue/column'
 import DataTable from 'openvue/datatable'
 import Message from 'openvue/message'
-import ProgressSpinner from 'openvue/progressspinner'
 import Select from 'openvue/select'
 import { useConfirm } from 'openvue/useconfirm'
 import { computed, ref, watch } from 'vue'
 
 import AppNav from '@/components/AppNav.vue'
+import AppOverlay from '@/components/AppOverlay.vue'
 import AppToolbar from '@/components/AppToolbar.vue'
 import { useStores } from '@/composables/useStores'
 import api from '@/services/api'
 import type { Inventory } from '@/types/inventories'
 import { formatCurrency, formatDateTime } from '@/utils/format'
-import { NUMBER_COLUMN } from '@/utils/tables'
+import { CARD_TABLE_TOKENS, NUMBER_COLUMN } from '@/utils/tables'
 // =============================================================================
 // State
-// The spinner cycles through 4 colors by default: use the theme color for all of them
-const SPINNER_TOKENS = {
-  root: {
-    colorOne: '{primary.color}',
-    colorTwo: '{primary.color}',
-    colorThree: '{primary.color}',
-    colorFour: '{primary.color}',
-  },
-}
 const TOTAL_COLUMN = {
   ...NUMBER_COLUMN,
   bodyCell: `${NUMBER_COLUMN.bodyCell} font-bold text-slate-900`,
-}
-// Light grey header row, inside the white card
-const TABLE_TOKENS = {
-  headerCell: { background: '{slate.50}' },
 }
 const { stores } = useStores()
 const storeId = ref<string>()
@@ -180,7 +167,7 @@ watch(storeId, () => {
           :loading="loading"
           scrollable
           scrollHeight="flex"
-          :dt="TABLE_TOKENS"
+          :dt="CARD_TABLE_TOKENS"
           class="flex-1 min-h-0"
         >
           <Column field="created_at" header="Date">
@@ -224,14 +211,6 @@ watch(storeId, () => {
     </main>
 
     <!-- Blocks every interaction while the inventory is being generated -->
-    <div
-      v-if="creating"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30"
-    >
-      <div class="flex flex-col items-center gap-4 rounded-xl bg-white px-10 py-8 shadow-sm">
-        <ProgressSpinner strokeWidth="4" style="width: 3rem; height: 3rem" :dt="SPINNER_TOKENS" />
-        <span class="font-medium text-slate-700">Génération de l'inventaire…</span>
-      </div>
-    </div>
+    <AppOverlay v-if="creating" message="Génération de l'inventaire…" />
   </div>
 </template>
