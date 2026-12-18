@@ -1,6 +1,6 @@
 from cleanstack import BaseEntity, EntityId
 
-from app.domain.entities import DecimalType
+from app.domain.entities import DateTime, DecimalType
 
 
 class OrphanArticle(BaseEntity):
@@ -10,3 +10,6 @@ class OrphanArticle(BaseEntity):
     name: str
     category: str
     price: DecimalType | None  # None: no price in the POS
+    stock_quantity: int | None
+    barcode: str | None
+    created_at: DateTime

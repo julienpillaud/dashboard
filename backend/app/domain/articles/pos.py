@@ -306,6 +306,9 @@ def find_orphans(
                 name=raw.name,
                 category=category.name,
                 price=None if raw.full_price is None else Decimal(str(raw.full_price)),
+                stock_quantity=raw.stock_quantity,
+                barcode=raw.barcode,
+                created_at=raw.created_at,
             )
         )
 

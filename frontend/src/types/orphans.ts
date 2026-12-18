@@ -8,4 +8,7 @@ export interface OrphanArticle {
   name: string
   category: string
   price: number | null // null: no price in the POS
+  stock_quantity: number | null
+  barcode: string | null
+  created_at: string
 }

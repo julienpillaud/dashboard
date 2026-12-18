@@ -62,4 +62,5 @@ export interface Article {
   distributor: string | null
   details: ArticleDetails
   store_mapping: Record<string, PosArticle>
+  created_at: string
 }

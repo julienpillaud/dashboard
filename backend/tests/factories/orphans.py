@@ -7,6 +7,7 @@ from cleanstack.mongo import MongoDocument, SyncMongoRepository
 from pymongo.synchronous.client_session import ClientSession
 from pymongo.synchronous.database import Database
 
+from app.domain.entities import normalize_datetime
 from app.domain.orphans.entities import OrphanArticle
 from tests.factories.fake import faker
 from tests.factories.utils import generate_raw_id
@@ -41,6 +42,9 @@ def generate_orphan(**kwargs: Any) -> OrphanArticle:  # noqa: ANN401
         name=kwargs.get("name", faker.word()),
         category=kwargs.get("category", faker.word()),
         price=kwargs.get("price", Decimal("12.50")),
+        stock_quantity=kwargs.get("stock_quantity", faker.random_int(min=0, max=500)),
+        barcode=kwargs.get("barcode", faker.ean13()),
+        created_at=kwargs.get("created_at", normalize_datetime(faker.date_time())),
     )
 
 

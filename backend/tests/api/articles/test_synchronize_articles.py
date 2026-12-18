@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from cleanstack.mongo import MongoDocument
 from fastapi import status
 from fastapi.testclient import TestClient
@@ -10,6 +12,7 @@ from tests.mocks.pos_manager import FakePOSManager
 
 NEW_STOCK = 42
 ORPHAN_PRICE = 12.5
+ORPHAN_STOCK = 6
 
 
 def test_synchronize_updates_the_changed_copies(
@@ -198,6 +201,8 @@ def test_synchronize_lists_the_orphans(
         name="Created in the POS",
         full_price=ORPHAN_PRICE,
         category_id=pos_article.raw.category_id,
+        stock_quantity=ORPHAN_STOCK,
+        barcode="5010327000176",
     )
     fake_pos_manager.add_articles([orphan])
 
@@ -212,6 +217,9 @@ def test_synchronize_lists_the_orphans(
     assert orphans[0]["name"] == "Created in the POS"
     assert orphans[0]["category"] == article.category
     assert orphans[0]["price"] == ORPHAN_PRICE
+    assert orphans[0]["stock_quantity"] == ORPHAN_STOCK
+    assert orphans[0]["barcode"] == "5010327000176"
+    assert datetime.fromisoformat(orphans[0]["created_at"]) == orphan.created_at
 
 
 def test_synchronize_ignores_the_categories_unknown_to_the_app(
