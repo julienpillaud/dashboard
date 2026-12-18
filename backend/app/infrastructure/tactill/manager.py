@@ -51,19 +51,15 @@ class TactillManager(POSManagerProtocol):
             articles = await self.client.articles.get_all(
                 limit=limit,
                 skip=skip,
-                filters=[
-                    FilterEntity(field="is_default", value="false"),
-                    FilterEntity(field="in_stock", value="true"),
-                ],
+                # Every article, with or without stock tracking: an article of
+                # the app missing from this list was deleted in the POS (Tactill
+                # leaves out the deleted ones)
+                filters=[FilterEntity(field="is_default", value="false")],
             )
         except TactillError as error:
             raise POSError(str(error)) from error
 
-        return [
-            RawArticle.model_validate(article.model_dump())
-            for article in articles
-            if article.full_price is not None and article.stock_quantity is not None
-        ]
+        return [RawArticle.model_validate(article.model_dump()) for article in articles]
 
     async def create_article(
         self,
@@ -112,3 +108,9 @@ class TactillManager(POSManagerProtocol):
             raise POSError(str(error)) from error
 
         return RawArticle.model_validate(result.model_dump())
+
+    async def delete_article(self, article_id: str) -> None:
+        try:
+            await self.client.articles.delete(article_id=article_id)
+        except TactillError as error:
+            raise POSError(str(error)) from error

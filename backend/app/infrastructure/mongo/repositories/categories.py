@@ -35,10 +35,6 @@ class CategoryRepository(CategoryRepositoryProtocol):
         )
         return result.items
 
-    async def get_by_name(self, name: str) -> Category | None:
-        result = await self.repository.collection.find_one({"name": name})
-        return self.repository.to_domain_entity(result) if result else None
-
     async def save_many(self, entities: list[Category], /) -> None:
         if not entities:
             return

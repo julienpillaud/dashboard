@@ -25,7 +25,7 @@ dev = [
 
 [tool.uv.sources]
 cleanstack = { git = "https://github.com/julienpillaud/cleanstack.git", tag = "0.31.1" }
-tactill = { git = "https://github.com/julienpillaud/tactill.git", tag = "0.20.0" }
+tactill = { git = "https://github.com/julienpillaud/tactill.git", tag = "0.21.0" }
 
 [tool.setuptools.packages.find]
 include = ["app*"]

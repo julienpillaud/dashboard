@@ -17,8 +17,11 @@ class FakePOSManager(POSManagerProtocol):
         self.articles: list[RawArticle] = []
         # Ids of the articles passed to update_article, in call order
         self.update_calls: list[str] = []
+        # True to simulate a POS that does not answer when its articles are read
+        self.unavailable = False
 
     def reset(self) -> None:
+        self.unavailable = False
         self.articles.clear()
         self.update_calls.clear()
         self.categories.clear()
@@ -43,6 +46,8 @@ class FakePOSManager(POSManagerProtocol):
         limit: int = 100,
         skip: int = 0,
     ) -> list[RawArticle]:
+        if self.unavailable:
+            raise POSError("POS unavailable")
         return self.articles
 
     async def create_article(
@@ -94,6 +99,14 @@ class FakePOSManager(POSManagerProtocol):
                 )
                 self.articles[index] = updated
                 return updated
+
+        raise POSError(f"Article {article_id} not found")
+
+    async def delete_article(self, article_id: str) -> None:
+        for existing in self.articles:
+            if existing.id == article_id:
+                self.articles.remove(existing)
+                return
 
         raise POSError(f"Article {article_id} not found")
 

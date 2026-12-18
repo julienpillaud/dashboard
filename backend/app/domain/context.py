@@ -5,6 +5,7 @@ from app.domain.categories.repository import CategoryRepositoryProtocol
 from app.domain.inventories.repository import InventoryRepositoryProtocol
 from app.domain.labels.repository import LabelBatchRepositoryProtocol
 from app.domain.origins.repository import OriginRepositoryProtocol
+from app.domain.orphans.repository import OrphanRepositoryProtocol
 from app.domain.pricing.repository import PricingRuleRepositoryProtocol
 from app.domain.protocols import POSManagerProtocol
 from app.domain.refresh_tokens.repository import RefreshTokenRepositoryProtocol
@@ -35,6 +36,9 @@ class ContextProtocol(Protocol):
 
     @property
     def origin_repository(self) -> OriginRepositoryProtocol: ...
+
+    @property
+    def orphan_repository(self) -> OrphanRepositoryProtocol: ...
 
     @property
     def article_repository(self) -> ArticleRepositoryProtocol: ...

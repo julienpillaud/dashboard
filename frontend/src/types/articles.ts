@@ -29,7 +29,7 @@ export interface ArticleDetails {
   deposit: ArticleDeposit | null
 }
 
-export type PosStatus = 'synced' | 'out_of_sync' | 'not_created' | 'drifted'
+export type PosStatus = 'synced' | 'out_of_sync' | 'not_created' | 'drifted' | 'deleted'
 
 // A field changed by hand in the POS, with both values as text (null: empty in the
 // POS, or a category or tax unknown to the app)

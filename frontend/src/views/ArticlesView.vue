@@ -9,7 +9,7 @@ import InputText from 'openvue/inputtext'
 import SelectButton from 'openvue/selectbutton'
 import Tag from 'openvue/tag'
 import { useToast } from 'openvue/usetoast'
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import AnomalyDrawer from '@/components/AnomalyDrawer.vue'
 import AppNav from '@/components/AppNav.vue'
@@ -18,12 +18,15 @@ import AppToolbar from '@/components/AppToolbar.vue'
 import ArticleColorTasteTag from '@/components/ArticleColorTasteTag.vue'
 import ArticleFormDialog from '@/components/ArticleFormDialog.vue'
 import CategoryTag from '@/components/CategoryTag.vue'
+import OrphanDrawer from '@/components/OrphanDrawer.vue'
 import PosStatusTag from '@/components/PosStatusTag.vue'
 import { useAnomalies } from '@/composables/useAnomalies'
 import { PAGE_SIZE_OPTIONS, useArticlesSearch } from '@/composables/useArticlesSearch'
+import { useOrphans } from '@/composables/useOrphans'
 import { useStores } from '@/composables/useStores'
 import api from '@/services/api'
 import type { Article, PosStatus } from '@/types/articles'
+import type { OrphanArticle } from '@/types/orphans'
 import { formatNumber, formatPercent, formatCurrency, formatVolume } from '@/utils/format'
 import {
   getMarginAmount,
@@ -54,6 +57,7 @@ const {
   loaded: anomaliesLoaded,
   fetchAnomalies,
 } = useAnomalies()
+const { orphans, loading: orphansLoading, loaded: orphansLoaded, fetchOrphans } = useOrphans()
 const { stores } = useStores()
 const toast = useToast()
 const expandedRows = ref({})
@@ -63,6 +67,8 @@ const dialogVisible = ref(false)
 const selectedArticle = ref<Article | null>(null)
 const anomalyDrawerVisible = ref(false)
 const selectedAnomaly = ref<Article | null>(null)
+const orphanDrawerVisible = ref(false)
+const selectedOrphan = ref<OrphanArticle | null>(null)
 
 type Tab = 'articles' | 'anomalies'
 const tab = ref<Tab>('articles')
@@ -70,6 +76,15 @@ const TABS = [
   { label: 'Articles', value: 'articles', icon: 'oi oi-list' },
   { label: 'Anomalies', value: 'anomalies', icon: 'oi oi-exclamation-triangle' },
 ]
+// =============================================================================
+// Computed
+// Counter on the tab: the articles with an issue, and the articles created in a POS
+const anomaliesCount = computed(() => anomaliesTotal.value + orphans.value.length)
+
+// One table: the articles with an issue, then the articles created in a POS
+type AnomalyRow = Article | OrphanArticle
+const anomalyRows = computed<AnomalyRow[]>(() => [...anomalies.value, ...orphans.value])
+const isOrphan = (row: AnomalyRow): row is OrphanArticle => 'pos_id' in row
 // =============================================================================
 // Functions
 // The search only filters the articles: show them as soon as the user types
@@ -89,6 +104,12 @@ const onArticleSaved = () => {
 const onAnomalyFixed = () => {
   fetchArticles()
   fetchAnomalies()
+}
+
+// Deleted from the POS: no longer an anomaly
+const onOrphanDeleted = () => {
+  orphanDrawerVisible.value = false
+  fetchOrphans()
 }
 
 // Reads every POS: refreshes the stocks and detects the changes made by hand in a POS
@@ -113,6 +134,7 @@ const synchronize = async () => {
     }
     fetchArticles()
     fetchAnomalies()
+    fetchOrphans()
   } catch (e) {
     console.error(e)
     toast.add({
@@ -156,7 +178,15 @@ const onRowClick = (event: DataTableRowClickEvent) => {
   dialogVisible.value = true
 }
 
+// One panel at a time: both open on the right
 const onAnomalyClick = (event: DataTableRowClickEvent) => {
+  if (isOrphan(event.data)) {
+    anomalyDrawerVisible.value = false
+    selectedOrphan.value = event.data
+    orphanDrawerVisible.value = true
+    return
+  }
+  orphanDrawerVisible.value = false
   selectedAnomaly.value = event.data
   anomalyDrawerVisible.value = true
 }
@@ -168,12 +198,20 @@ const openCreateDialog = () => {
 // =============================================================================
 // Lifecycle
 // Loaded with the page for the counter on the tab
-onMounted(fetchAnomalies)
+onMounted(() => {
+  fetchAnomalies()
+  fetchOrphans()
+})
 
 // Reloaded each time the tab is shown: the statuses change with each save
 watch(tab, (value) => {
-  if (value === 'anomalies') fetchAnomalies()
-  else anomalyDrawerVisible.value = false
+  if (value === 'anomalies') {
+    fetchAnomalies()
+    fetchOrphans()
+  } else {
+    anomalyDrawerVisible.value = false
+    orphanDrawerVisible.value = false
+  }
 })
 
 // After a reload, the panel shows the fresh article, or closes when it has no more issue
@@ -218,8 +256,8 @@ watch(anomalies, (value) => {
             <span class="whitespace-nowrap">{{ slotProps.option.label }}</span>
             <!-- Only when there is something to look at -->
             <Badge
-              v-if="slotProps.option.value === 'anomalies' && anomaliesTotal > 0"
-              :value="anomaliesTotal"
+              v-if="slotProps.option.value === 'anomalies' && anomaliesCount > 0"
+              :value="anomaliesCount"
               severity="warn"
               size="small"
             />
@@ -384,17 +422,18 @@ watch(anomalies, (value) => {
       </DataTable>
 
       <!-- ------------------------------------------------------------------ -->
-      <!-- Anomalies: only the articles, the issues of each store are in the side panel.
+      <!-- Anomalies: the articles, the issues of each store are in the side panel,
+           then the articles created by hand in a POS, in their own side panel.
            Card like the inventories, narrower than the page (only a few columns) -->
       <div
-        v-else-if="!anomaliesLoaded || anomalies.length > 0"
+        v-else-if="!anomaliesLoaded || !orphansLoaded || anomalyRows.length > 0"
         class="min-h-0 w-full max-w-6xl mx-auto flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
       >
         <DataTable
-          :value="anomalies"
+          :value="anomalyRows"
           dataKey="id"
           size="small"
-          :loading="anomaliesLoading"
+          :loading="anomaliesLoading || orphansLoading"
           @row-click="onAnomalyClick"
           rowHover
           :rowClass="() => 'cursor-pointer'"
@@ -411,7 +450,12 @@ watch(anomalies, (value) => {
           </Column>
           <Column header="Anomalies">
             <template #body="slotProps">
-              <div class="flex flex-wrap gap-1">
+              <!-- Same look as the other changes made by hand in the POS -->
+              <Tag v-if="isOrphan(slotProps.data)" severity="danger">
+                <i class="oi oi-user-plus text-xs" />
+                <span>Créé dans la caisse</span>
+              </Tag>
+              <div v-else class="flex flex-wrap gap-1">
                 <PosStatusTag
                   v-for="status in getAnomalyStatuses(slotProps.data)"
                   :key="status"
@@ -443,6 +487,12 @@ watch(anomalies, (value) => {
       :article="selectedAnomaly"
       :stores="stores"
       @fixed="onAnomalyFixed"
+    />
+
+    <OrphanDrawer
+      v-model:visible="orphanDrawerVisible"
+      :orphan="selectedOrphan"
+      @deleted="onOrphanDeleted"
     />
 
     <ArticleFormDialog

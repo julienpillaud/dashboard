@@ -26,8 +26,30 @@ const emit = defineEmits<{
 
 const toast = useToast()
 const fixing = ref(false)
-// The fields changed by hand in the POS, by store id (drifted stores only)
+// The fields that differ between the dashboard and the POS, by store id (drifted
+// or out of sync stores only)
 const differencesByStore = ref<Record<string, PosDifference[]>>({})
+
+// What the button does, with its label and the messages of its result
+type FixAction = 'create' | 'recreate' | 'fix'
+
+const FIX_TEXTS: Record<FixAction, { label: string; success: string; error: string }> = {
+  create: {
+    label: 'Créer dans la caisse',
+    success: 'Article créé dans la caisse',
+    error: 'La création a échoué',
+  },
+  recreate: {
+    label: 'Recréer dans la caisse',
+    success: 'Article recréé dans la caisse',
+    error: 'La recréation a échoué',
+  },
+  fix: {
+    label: 'Corriger dans la caisse',
+    success: 'Article corrigé dans la caisse',
+    error: 'La correction a échoué',
+  },
+}
 
 const FIELD_LABELS: Record<PosField, string> = {
   name: 'Nom',
@@ -69,14 +91,17 @@ const fetchDifferences = async (article: Article) => {
   }
 }
 
-// Only a drifted store has differences to show
+// Only a store changed by hand in the POS, or whose last update failed, has
+// differences to show
 watch(
   () => props.article,
   (article) => {
     differencesByStore.value = {}
     if (!article) return
-    const drifted = Object.values(article.store_mapping).some((pos) => pos.status === 'drifted')
-    if (drifted) fetchDifferences(article)
+    const hasDifferences = Object.values(article.store_mapping).some(
+      (pos) => pos.status === 'drifted' || pos.status === 'out_of_sync',
+    )
+    if (hasDifferences) fetchDifferences(article)
   },
   { immediate: true },
 )
@@ -96,17 +121,24 @@ const issues = computed(() => {
   return result
 })
 
-// Only creations to do: the button says so, otherwise it fixes (sends the values again)
-const onlyCreations = computed(() => issues.value.every((issue) => issue.status === 'not_created'))
+// Only deletions in the POS: recreate. Only creations to do (failed, or mixed with
+// deletions): create. Otherwise it fixes (sends the values again)
+const fixAction = computed<FixAction>(() => {
+  const statuses = issues.value.map((issue) => issue.status)
+  if (statuses.every((status) => status === 'deleted')) return 'recreate'
+  if (statuses.every((status) => status === 'not_created' || status === 'deleted')) return 'create'
+  return 'fix'
+})
 
 // Makes the POS of every store match the dashboard: creates the article where its
-// creation failed, sends its values again where the last update failed or where it
-// was changed by hand in the POS (that change is lost)
+// creation failed or where it was deleted by hand in the POS, sends its values again
+// where the last update failed or where it was changed by hand in the POS (that change
+// is lost)
 const fixArticle = async () => {
   const article = props.article
   if (!article) return
   // Read before the call: the statuses change with it
-  const creating = onlyCreations.value
+  const texts = FIX_TEXTS[fixAction.value]
 
   fixing.value = true
   try {
@@ -117,7 +149,7 @@ const fixArticle = async () => {
     if (failedStores.length === 0) {
       toast.add({
         severity: 'success',
-        summary: creating ? 'Article créé dans la caisse' : 'Article corrigé dans la caisse',
+        summary: texts.success,
         detail: article.name,
         life: 5000,
       })
@@ -135,7 +167,7 @@ const fixArticle = async () => {
     toast.add({
       severity: 'error',
       summary: 'Erreur',
-      detail: creating ? 'La création a échoué' : 'La correction a échoué',
+      detail: texts.error,
       life: 5000,
     })
   } finally {
@@ -169,7 +201,7 @@ const fixArticle = async () => {
           <PosStatusTag :status="issue.status" />
         </div>
         <div
-          v-if="differencesByStore[issue.store.id]"
+          v-if="differencesByStore[issue.store.id]?.length"
           class="mt-2 grid grid-cols-[auto_auto_auto] items-center gap-x-6 gap-y-1 self-center text-sm"
         >
           <span />
@@ -193,7 +225,7 @@ const fixArticle = async () => {
 
       <!-- Right under the issues it fixes: one action for every store -->
       <Button
-        :label="onlyCreations ? 'Créer dans la caisse' : 'Corriger dans la caisse'"
+        :label="FIX_TEXTS[fixAction].label"
         icon="oi oi-send"
         :loading="fixing"
         class="self-start"

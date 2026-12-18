@@ -8,6 +8,7 @@ from app.api.inventories.router import router as inventories_router
 from app.api.labels.router import router as labels_router
 from app.api.lifespan import lifespan_factory
 from app.api.origins.router import router as origins_router
+from app.api.orphans.router import router as orphans_router
 from app.api.pricing.router import router as pricing_router
 from app.api.stores.router import router as stores_router
 from app.api.taxes.router import router as taxes_router
@@ -28,6 +29,7 @@ def create_fastapi_app(settings: Settings) -> FastAPI:
     api_router.include_router(articles_router)
     api_router.include_router(pricing_router)
     api_router.include_router(origins_router)
+    api_router.include_router(orphans_router)
     api_router.include_router(stores_router)
     api_router.include_router(inventories_router)
     api_router.include_router(labels_router)
