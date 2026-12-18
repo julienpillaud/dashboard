@@ -28,6 +28,8 @@ class POSStatus(StrEnum):
     NOT_CREATED = "not_created"
     # Changed by hand in the POS: it no longer has the values of the app
     DRIFTED = "drifted"
+    # Deleted by hand in the POS: it no longer has the article
+    DELETED = "deleted"
 
 
 class PosAction(StrEnum):
@@ -127,11 +129,15 @@ class PosSnapshot(NamedTuple):
     raws_by_store: dict[str, dict[str, RawArticle]]  # store id, then POS id
     failed_stores: list[str]  # slugs of the stores whose POS did not answer
 
+    def has_answered(self, store_id: str) -> bool:
+        """True if the POS of this store answered: its articles are known."""
+        return store_id in self.raws_by_store
+
     def find(self, store_id: str, pos_id: str) -> RawArticle | None:
         """The raw of an article in a store.
 
         None if the POS of this store did not answer, or does not have it
-        (deleted, out of stock...).
+        (deleted in the POS).
         """
         store_raws = self.raws_by_store.get(store_id)
         if store_raws is None:
@@ -197,6 +203,11 @@ class PosArticle(BaseModel):
 
         return self.raw != old_raw or self.status != old_status
 
+    def apply_pos_deletion(self) -> None:
+        """The POS no longer has the article: it was deleted there by hand."""
+        self.status = POSStatus.DELETED
+        self.raw = None
+
     def _status_after_raw(self, raw: RawArticle, expected: PosValues) -> POSStatus:
         match self.status:
             # Up to date or drifted: the raw tells if the POS still has the
@@ -208,7 +219,7 @@ class PosArticle(BaseModel):
 
             # A known issue (creation or last update failed): left as it is,
             # fixing it sends the values of the app, which fixes a drift too
-            case POSStatus.NOT_CREATED | POSStatus.OUT_OF_SYNC:
+            case POSStatus.NOT_CREATED | POSStatus.OUT_OF_SYNC | POSStatus.DELETED:
                 return self.status
 
     def required_action(self, price: Decimal, has_pos_changes: bool) -> PosAction:
@@ -219,9 +230,10 @@ class PosArticle(BaseModel):
             changed in the app
         """
         match self.status:
-            # The article does not exist in the POS: its creation failed.
-            # Create it, whatever changed (the creation sends every field)
-            case POSStatus.NOT_CREATED:
+            # The article does not exist in the POS: its creation failed, or
+            # it was deleted there by hand. Create it, whatever changed (the
+            # creation sends every field)
+            case POSStatus.NOT_CREATED | POSStatus.DELETED:
                 return PosAction.CREATE
 
             # The article exists, but the POS has old values: the last update

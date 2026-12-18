@@ -89,16 +89,40 @@ async def test_update_unknown_article_fails(manager: FakePOSManager) -> None:
         )
 
 
+async def test_deleted_article_is_no_longer_read(manager: FakePOSManager) -> None:
+    article_id = await create_article(manager)
+
+    await manager.delete_article(article_id=article_id)
+
+    assert await manager.get_articles() == []
+
+
+async def test_delete_unknown_article_fails(manager: FakePOSManager) -> None:
+    with pytest.raises(POSError):
+        await manager.delete_article(article_id="unknown")
+
+
+async def test_get_articles_leaves_out_deleted_articles(
+    manager: FakePOSManager,
+    fake_pos_database: AsyncDatabase[MongoDocument],
+) -> None:
+    article_id = await create_article(manager)
+    await fake_pos_database["articles"].update_one(
+        {"id": article_id}, {"$set": {"deprecated": True}}
+    )
+
+    assert await manager.get_articles() == []
+
+
 @pytest.mark.parametrize(
     "changes",
     [
-        {"deprecated": True},
         {"in_stock": False},
         {"full_price": None},
         {"stock_quantity": None},
     ],
 )
-async def test_get_articles_applies_tactill_filters(
+async def test_get_articles_keeps_articles_without_stock_tracking(
     manager: FakePOSManager,
     fake_pos_database: AsyncDatabase[MongoDocument],
     changes: dict[str, object],
@@ -108,7 +132,9 @@ async def test_get_articles_applies_tactill_filters(
         {"id": article_id}, {"$set": changes}
     )
 
-    assert await manager.get_articles() == []
+    articles = await manager.get_articles()
+
+    assert [article.id for article in articles] == [article_id]
 
 
 async def test_get_taxes_returns_active_taxes(

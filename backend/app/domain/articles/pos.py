@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 from decimal import Decimal
 
 from app.domain.articles.entities.articles import MAX_ARTICLES, Article
@@ -13,11 +14,12 @@ from app.domain.articles.entities.pos import (
     PosValues,
     RawArticle,
 )
-from app.domain.articles.references import ArticleReferences, StorePrice
+from app.domain.articles.references import ArticleReferences, References, StorePrice
 from app.domain.categories.entities import Category
 from app.domain.context import ContextProtocol
 from app.domain.exceptions import UnprocessableContentError
 from app.domain.logger import logger
+from app.domain.orphans.entities import OrphanArticle
 from app.domain.protocols import POSError
 from app.domain.stores.entities import Store
 from app.domain.taxes.entities import Tax
@@ -142,21 +144,11 @@ def get_expected_pos_values(
     )
 
 
-def find_category_name(
-    categories: list[Category],
+def find_tax_rates(
+    references: References,
     store_id: str,
-    pos_id: str,
+    pos_ids: list[str],
 ) -> str | None:
-    """The name of the category that has this Tactill id in a store."""
-    for category in categories:
-        pos_category = category.store_mapping.get(store_id)
-        if pos_category is not None and pos_category.id == pos_id:
-            return category.name
-
-    return None
-
-
-def find_tax_rates(taxes: list[Tax], store_id: str, pos_ids: list[str]) -> str | None:
     """The rates of the taxes that have these Tactill ids in a store.
 
     None if there is none, or if one of them is unknown to the app.
@@ -166,14 +158,10 @@ def find_tax_rates(taxes: list[Tax], store_id: str, pos_ids: list[str]) -> str |
 
     rates = []
     for pos_id in pos_ids:
-        rate = None
-        for tax in taxes:
-            pos_tax = tax.store_mapping.get(store_id)
-            if pos_tax is not None and pos_tax.id == pos_id:
-                rate = tax.rate
-        if rate is None:
+        tax = references.get_pos_tax(store_id=store_id, pos_id=pos_id)
+        if tax is None:
             return None
-        rates.append(str(rate))
+        rates.append(str(tax.rate))
 
     return ", ".join(rates)
 
@@ -181,9 +169,7 @@ def find_tax_rates(taxes: list[Tax], store_id: str, pos_ids: list[str]) -> str |
 def describe_pos_differences(
     article: Article,
     store: Store,
-    references: ArticleReferences,
-    categories: list[Category],
-    taxes: list[Tax],
+    references: References,
 ) -> list[PosDifference]:
     """The fields that differ between the app and the POS of a store, readable.
 
@@ -193,13 +179,21 @@ def describe_pos_differences(
     store_id = str(store.id)
     pos_article = article.store_mapping[store_id]
     raw = pos_article.raw
-    assert raw is not None, "a drifted article always has a raw"
+    assert raw is not None, "an article with differences always has a raw"
 
-    expected = PosValues(
-        name=article.name,
-        price=pos_article.price,
-        category_id=references.category.store_mapping[store_id].id,
-        tax_id=references.tax.store_mapping[store_id].id,
+    expected = get_expected_pos_values(
+        article=article,
+        store_id=store_id,
+        category=references.get_category(article.category),
+        tax=references.get_tax(article.tax_rate),
+    )
+    # Category or tax unknown in this POS: nothing to compare with
+    if expected is None:
+        return []
+
+    pos_category = references.get_pos_category(
+        store_id=store_id,
+        pos_id=raw.category_id,
     )
     app_values = {
         PosField.NAME: article.name,
@@ -210,12 +204,12 @@ def describe_pos_differences(
     pos_values = {
         PosField.NAME: raw.name,
         PosField.PRICE: None if raw.full_price is None else str(raw.full_price),
-        PosField.CATEGORY: find_category_name(
-            categories=categories,
+        PosField.CATEGORY: None if pos_category is None else pos_category.name,
+        PosField.TAX: find_tax_rates(
+            references=references,
             store_id=store_id,
-            pos_id=raw.category_id,
+            pos_ids=raw.taxes,
         ),
-        PosField.TAX: find_tax_rates(taxes=taxes, store_id=store_id, pos_ids=raw.taxes),
     }
 
     differences = []
@@ -230,23 +224,30 @@ def describe_pos_differences(
 def pull_from_pos(
     article: Article,
     pos_snapshot: PosSnapshot,
-    category: Category | None,
-    tax: Tax | None,
+    references: References,
 ) -> bool:
     """Store in the article the raws read from the POS of each store.
 
-    Each raw is compared with the app: a change made by hand in the POS is a drift.
+    Each raw is compared with the app: a change made by hand in the POS is a drift,
+    an article missing from the POS was deleted there by hand.
     Returns True if the article changed (it must be saved). The article is not saved.
     """
+    category = references.get_category(article.category)
+    tax = references.get_tax(article.tax_rate)
     changed = False
     for store_id, pos_article in article.store_mapping.items():
-        # Never created in this POS: nothing to look for
+        # Not in this POS (creation failed, or already deleted): nothing to look for
         if pos_article.raw is None:
             continue
 
-        # The POS did not answer, or no longer has it: left as it is
+        # The POS did not answer: nothing is known, left as it is
+        if not pos_snapshot.has_answered(store_id):
+            continue
+
         raw = pos_snapshot.find(store_id=store_id, pos_id=pos_article.raw.id)
         if raw is None:
+            pos_article.apply_pos_deletion()
+            changed = True
             continue
 
         expected = get_expected_pos_values(
@@ -261,6 +262,57 @@ def pull_from_pos(
             changed = True
 
     return changed
+
+
+def find_orphans(
+    store: Store,
+    articles: list[Article],
+    references: References,
+    pos_snapshot: PosSnapshot,
+    current_orphans: list[OrphanArticle],
+) -> list[OrphanArticle]:
+    store_id = str(store.id)
+    linked_ids = set()
+    for article in articles:
+        pos_article = article.store_mapping.get(store_id)
+        if pos_article is not None and pos_article.raw is not None:
+            linked_ids.add(pos_article.raw.id)
+
+    # Already listed: keeps its id, so a panel opened on it stays valid
+    current_ids = {}
+    for orphan in current_orphans:
+        current_ids[orphan.pos_id] = orphan.id
+
+    orphans = []
+    for raw in pos_snapshot.raws_by_store[store_id].values():
+        if raw.id in linked_ids:
+            continue
+
+        category = references.get_pos_category(
+            store_id=store_id,
+            pos_id=raw.category_id,
+        )
+        if category is None:
+            continue
+
+        orphan_id = current_ids[raw.id] if raw.id in current_ids else uuid.uuid7()
+
+        orphans.append(
+            OrphanArticle(
+                id=orphan_id,
+                store_id=store.id,
+                store_name=store.name,
+                pos_id=raw.id,
+                name=raw.name,
+                category=category.name,
+                price=None if raw.full_price is None else Decimal(str(raw.full_price)),
+                stock_quantity=raw.stock_quantity,
+                barcode=raw.barcode,
+                created_at=raw.created_at,
+            )
+        )
+
+    return orphans
 
 
 def plan_pos_tasks(

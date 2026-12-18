@@ -146,9 +146,9 @@ def generate_pos_article(
         faker.pydecimal(right_digits=2, positive=True, max_value=200),
     )
 
-    # A POS article that was not created has no raw
+    # A POS article that was not created, or was deleted in the POS, has no raw
     raw = None
-    if status != POSStatus.NOT_CREATED:
+    if status not in (POSStatus.NOT_CREATED, POSStatus.DELETED):
         # As the POS returns it after a creation: the values of the app
         raw_fields = {"name": name, "full_price": float(price)}
         pos_category = category.store_mapping.get(str(store.id))

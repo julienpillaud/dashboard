@@ -19,17 +19,17 @@ from app.domain.articles.entities.pos import (
 from app.domain.articles.pos import (
     describe_pos_differences,
     fetch_pos_snapshot,
+    find_orphans,
     pull_from_pos,
     push_to_pos,
 )
 from app.domain.articles.references import (
-    get_article_references,
     get_current_store_prices,
+    get_references,
     get_store_prices,
 )
 from app.domain.context import ContextProtocol
 from app.domain.exceptions import NotFoundError
-from app.domain.stores.use_cases import get_stores
 
 
 async def get_articles(
@@ -55,12 +55,15 @@ async def create_article(
     /,
     data: ArticleInput,
 ) -> Article:
-    references = await get_article_references(
-        context,
+    references = await get_references(context)
+    article_references = references.get_article_references(
         category=data.category,
         tax_rate=data.tax_rate,
     )
-    store_prices = get_store_prices(stores=references.stores, prices=data.prices)
+    store_prices = get_store_prices(
+        stores=article_references.stores,
+        prices=data.prices,
+    )
 
     current_time = datetime.datetime.now(datetime.UTC)
     article = Article(
@@ -79,7 +82,7 @@ async def create_article(
     await push_to_pos(
         context,
         article=article,
-        references=references,
+        references=article_references,
         store_prices=store_prices,
         has_pos_changes=True,
     )
@@ -98,12 +101,15 @@ async def update_article(
     if not article:
         raise NotFoundError(f"Article '{article_id}' not found")
 
-    references = await get_article_references(
-        context,
+    references = await get_references(context)
+    article_references = references.get_article_references(
         category=data.category,
         tax_rate=data.tax_rate,
     )
-    store_prices = get_store_prices(stores=references.stores, prices=data.prices)
+    store_prices = get_store_prices(
+        stores=article_references.stores,
+        prices=data.prices,
+    )
 
     # Before apply_input: compares the new values with the current ones
     has_pos_changes = article.has_pos_changes(data)
@@ -114,7 +120,7 @@ async def update_article(
     await push_to_pos(
         context,
         article=article,
-        references=references,
+        references=article_references,
         store_prices=store_prices,
         has_pos_changes=has_pos_changes,
     )
@@ -123,33 +129,31 @@ async def update_article(
     return article
 
 
-async def restore_pos_articles(
+async def update_pos_articles(
     context: ContextProtocol,
     /,
     article_id: EntityId,
 ) -> Article:
-    """Make the POS of every store match the article, as it is in the database.
-
-    Creates it where it is missing, sends it again where the last update failed,
-    and calls nothing where the POS is up to date. The article itself is not
-    changed (no new values, same updated_at): only its POS statuses.
-    """
     article = await context.article_repository.get_by_id(article_id)
     if not article:
         raise NotFoundError(f"Article '{article_id}' not found")
 
-    references = await get_article_references(
-        context,
+    references = await get_references(context)
+    article_references = references.get_article_references(
         category=article.category,
         tax_rate=article.tax_rate,
     )
-    store_prices = get_current_store_prices(article=article, stores=references.stores)
+    store_prices = get_current_store_prices(
+        article=article,
+        stores=article_references.stores,
+    )
 
-    # Nothing changed in the app: only the stores with an issue are called
+    # No new values in the app: only the stores with an issue are called, and
+    # their results are stored in the article
     await push_to_pos(
         context,
         article=article,
-        references=references,
+        references=article_references,
         store_prices=store_prices,
         has_pos_changes=False,
     )
@@ -163,33 +167,28 @@ async def get_pos_differences(
     /,
     article_id: EntityId,
 ) -> list[StorePosDifferences]:
-    """The fields changed by hand in the POS, for each store where it drifted.
-
-    Other statuses have nothing to compare: their issue is known.
-    """
     article = await context.article_repository.get_by_id(article_id)
     if not article:
         raise NotFoundError(f"Article '{article_id}' not found")
 
-    references = await get_article_references(
-        context,
+    references = await get_references(context)
+    article_references = references.get_article_references(
         category=article.category,
         tax_rate=article.tax_rate,
     )
-    categories = await context.category_repository.get_all()
-    taxes = await context.tax_repository.get_all()
 
     store_differences = []
-    for store in references.stores:
-        if article.store_mapping[str(store.id)].status != POSStatus.DRIFTED:
+    for store in article_references.stores:
+        # Changed by hand in the POS, or the last update failed: the POS has
+        # other values than the dashboard
+        status = article.store_mapping[str(store.id)].status
+        if status not in {POSStatus.DRIFTED, POSStatus.OUT_OF_SYNC}:
             continue
 
         differences = describe_pos_differences(
             article=article,
             store=store,
             references=references,
-            categories=categories,
-            taxes=taxes,
         )
         store_differences.append(
             StorePosDifferences(
@@ -206,35 +205,44 @@ async def synchronize_articles(
     context: ContextProtocol,
     /,
 ) -> ArticleSynchronizationResult:
-    """Update each article with what the POS of each store has.
-
-    The articles are found by their POS id. A POS that does not answer is
-    reported, and an article missing from a POS is left as it is.
-    A change made by hand in the POS is detected as a drift.
-    """
-    stores = await get_stores(context)
-    pos_snapshot = await fetch_pos_snapshot(context, stores=stores)
+    references = await get_references(context)
+    pos_snapshot = await fetch_pos_snapshot(context, stores=references.stores)
 
     articles = await context.article_repository.get_all(
         pagination=Pagination(size=MAX_ARTICLES)
     )
-    categories = await context.category_repository.get_all()
-    categories_by_name = {category.name: category for category in categories}
-    taxes = await context.tax_repository.get_all()
-    taxes_by_rate = {tax.rate: tax for tax in taxes}
 
     updated_articles = []
     for article in articles.items:
         changed = pull_from_pos(
             article=article,
             pos_snapshot=pos_snapshot,
-            category=categories_by_name.get(article.category),
-            tax=taxes_by_rate.get(article.tax_rate),
+            references=references,
         )
         if changed:
             updated_articles.append(article)
 
     await context.article_repository.update_many(updated_articles)
+
+    # Created by hand in the POS. A POS that did not answer keeps its last orphans
+    for store in references.stores:
+        if not pos_snapshot.has_answered(str(store.id)):
+            continue
+        current_orphans = await context.orphan_repository.get_store_orphans(
+            store_id=store.id
+        )
+        orphans = find_orphans(
+            store=store,
+            articles=articles.items,
+            references=references,
+            pos_snapshot=pos_snapshot,
+            current_orphans=current_orphans,
+        )
+        await context.orphan_repository.replace_store_orphans(
+            store_id=store.id,
+            orphans=orphans,
+        )
+
     return ArticleSynchronizationResult(
         updated=len(updated_articles),
         failed_stores=pos_snapshot.failed_stores,

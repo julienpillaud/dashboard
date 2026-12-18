@@ -22,9 +22,9 @@ from app.domain.articles.use_cases import (
     create_article,
     get_articles,
     get_pos_differences,
-    restore_pos_articles,
     synchronize_articles,
     update_article,
+    update_pos_articles,
 )
 
 router = APIRouter(
@@ -80,12 +80,12 @@ async def update_article_endpoint(
     return await domain.run(update_article, article_id=article_id, data=data)
 
 
-@router.put("/{article_id}/pos-articles", summary="Restore the POS articles")
-async def restore_pos_articles_endpoint(
+@router.put("/{article_id}/pos-articles", summary="Update the POS article")
+async def update_pos_articles_endpoint(
     domain: QueryDomain,
     article_id: EntityId,
 ) -> Article:
-    return await domain.run(restore_pos_articles, article_id=article_id)
+    return await domain.run(update_pos_articles, article_id=article_id)
 
 
 @router.get(

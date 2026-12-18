@@ -1,6 +1,6 @@
 import type { PosStatus } from '@/types/articles'
 
-// drift: a change made by hand in the POS, to avoid (stands out)
+// drift: a change made by hand in the POS (edit or deletion), to avoid (stands out)
 // failure: a call of the dashboard to the POS that failed
 export type PosStatusKind = 'drift' | 'failure'
 
@@ -26,6 +26,11 @@ export const POS_STATUS_DISPLAY: Record<Exclude<PosStatus, 'synced'>, PosStatusD
     label: 'Modifié dans la caisse',
     kind: 'drift',
     icon: 'oi-user-edit',
+  },
+  deleted: {
+    label: 'Supprimé dans la caisse',
+    kind: 'drift',
+    icon: 'oi-trash',
   },
 }
 

@@ -60,12 +60,19 @@ const INITIAL_FORM: ArticleForm = {
 // =============================================================================
 // State
 const form = ref<ArticleForm>(structuredClone(INITIAL_FORM))
+// Edit mode: the values of the article when the form was opened
+const initialForm = ref<ArticleForm | null>(null)
 const recommendedPrices = ref<Record<string, number | null>>({})
 const submitAttempted = ref<boolean>(false)
 const saving = ref<boolean>(false)
 // =============================================================================
 // Computed
 const isEditMode = computed(() => props.article != null)
+
+// Edit mode: saving is useless while no value changed
+const hasChanges = computed(
+  () => !isEditMode.value || JSON.stringify(form.value) !== JSON.stringify(initialForm.value),
+)
 
 const selectedCategory = computed(() =>
   categories.value.find((c) => c.name === form.value.category),
@@ -90,7 +97,7 @@ const isFormValid = computed(() => {
 // =============================================================================
 // Functions
 const fillForm = (article: Article) => {
-  form.value = {
+  const values: ArticleForm = {
     category: article.category,
     name: article.name,
     total_cost: article.total_cost,
@@ -105,6 +112,9 @@ const fillForm = (article: Article) => {
       deposit: { unit: null, crate: null, packaging: null, ...article.details.deposit },
     },
   }
+  // Copied before the form makes it reactive
+  initialForm.value = structuredClone(values)
+  form.value = values
 }
 const show = (field: keyof CategoryFields) => selectedCategory.value?.fields?.[field] === true
 
@@ -175,6 +185,7 @@ const closeDialog = () => {
 
 const resetForm = () => {
   form.value = structuredClone(INITIAL_FORM)
+  initialForm.value = null
   submitAttempted.value = false
   recommendedPrices.value = {}
 }
@@ -520,6 +531,7 @@ watch([() => form.value.category, () => form.value.total_cost, () => form.value.
       <Button
         :label="isEditMode ? 'Enregistrer' : 'Créer'"
         :loading="saving"
+        :disabled="!hasChanges"
         @click="submitArticle"
       />
     </template>

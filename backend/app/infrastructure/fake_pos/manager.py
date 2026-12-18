@@ -76,17 +76,8 @@ class FakePOSManager(POSManagerProtocol):
         limit: int = 100,
         skip: int = 0,
     ) -> list[RawArticle]:
-        # Same filters as TactillManager.get_articles
-        documents = await self._find(
-            "articles",
-            {
-                "in_stock": True,
-                "full_price": {"$ne": None},
-                "stock_quantity": {"$ne": None},
-            },
-            limit=limit,
-            skip=skip,
-        )
+        # Same as TactillManager.get_articles: every article but the deleted ones
+        documents = await self._find("articles", {}, limit=limit, skip=skip)
         return [RawArticle.model_validate(to_raw_fields(d)) for d in documents]
 
     async def create_article(
@@ -142,3 +133,17 @@ class FakePOSManager(POSManagerProtocol):
             raise POSError(f"Article {article_id} not found")
 
         return RawArticle.model_validate(to_raw_fields(document))
+
+    async def delete_article(self, article_id: str) -> None:
+        # Like Tactill: the article is kept, marked as deleted
+        result = await self.database["articles"].update_one(
+            {"id": article_id},
+            {
+                "$set": {
+                    "deprecated": True,
+                    "updated_at": datetime.datetime.now(datetime.UTC),
+                }
+            },
+        )
+        if result.matched_count == 0:
+            raise POSError(f"Article {article_id} not found")

@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict
 
 from tests.factories.articles import ArticleFactory
 from tests.factories.categories import CategoryFactory
+from tests.factories.orphans import OrphanFactory
 from tests.factories.stores import StoreFactory
 from tests.factories.taxes import TaxFactory
 
@@ -13,3 +14,4 @@ class Factory(BaseModel):
     categories: CategoryFactory
     taxes: TaxFactory
     articles: ArticleFactory
+    orphans: OrphanFactory

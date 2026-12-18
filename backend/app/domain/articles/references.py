@@ -18,34 +18,67 @@ class ArticleReferences(NamedTuple):
     stores: list[Store]
 
 
-class StorePrice(NamedTuple):
-    """A store with the price of the article in it."""
+class References(NamedTuple):
+    categories: list[Category]
+    taxes: list[Tax]
+    stores: list[Store]
 
+    def get_category(self, name: str) -> Category | None:
+        for category in self.categories:
+            if category.name == name:
+                return category
+        return None
+
+    def get_tax(self, rate: float) -> Tax | None:
+        for tax in self.taxes:
+            if tax.rate == rate:
+                return tax
+        return None
+
+    def get_pos_category(self, store_id: str, pos_id: str) -> Category | None:
+        for category in self.categories:
+            pos_category = category.store_mapping.get(store_id)
+            if pos_category is not None and pos_category.id == pos_id:
+                return category
+        return None
+
+    def get_pos_tax(self, store_id: str, pos_id: str) -> Tax | None:
+        for tax in self.taxes:
+            pos_tax = tax.store_mapping.get(store_id)
+            if pos_tax is not None and pos_tax.id == pos_id:
+                return tax
+        return None
+
+    def get_article_references(
+        self,
+        category: str,
+        tax_rate: float,
+    ) -> ArticleReferences:
+        category_entity = self.get_category(category)
+        if not category_entity:
+            raise NotFoundError(f"Category {category} not found")
+
+        tax = self.get_tax(tax_rate)
+        if not tax:
+            raise NotFoundError(f"Tax {tax_rate} not found")
+
+        return ArticleReferences(
+            category=category_entity,
+            tax=tax,
+            stores=self.stores,
+        )
+
+
+async def get_references(context: ContextProtocol, /) -> References:
+    stores = await get_stores(context)
+    categories = await context.category_repository.get_all()
+    taxes = await context.tax_repository.get_all()
+    return References(categories=categories, taxes=taxes, stores=stores)
+
+
+class StorePrice(NamedTuple):
     store: Store
     price: Decimal
-
-
-async def get_article_references(
-    context: ContextProtocol,
-    /,
-    category: str,
-    tax_rate: float,
-) -> ArticleReferences:
-    category_entity = await context.category_repository.get_by_name(name=category)
-    if not category_entity:
-        raise NotFoundError(f"Category {category} not found")
-
-    tax = await context.tax_repository.get_by_rate(rate=tax_rate)
-    if not tax:
-        raise NotFoundError(f"Tax {tax_rate} not found")
-
-    stores = await get_stores(context)
-
-    return ArticleReferences(
-        category=category_entity,
-        tax=tax,
-        stores=stores,
-    )
 
 
 def get_store_prices(
@@ -65,10 +98,7 @@ def get_store_prices(
     return [StorePrice(store=store, price=prices[store.id]) for store in stores]
 
 
-def get_current_store_prices(
-    article: Article,
-    stores: list[Store],
-) -> list[StorePrice]:
+def get_current_store_prices(article: Article, stores: list[Store]) -> list[StorePrice]:
     """Pair each store with the price stored in the article."""
     store_prices = []
     for store in stores:
