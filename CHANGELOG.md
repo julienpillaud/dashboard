@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.17.0](https://github.com/julienpillaud/dashboard/compare/0.16.0...0.17.0) (2026-12-18)
+
+
+### Features
+
+* pos anomalies ([#41](https://github.com/julienpillaud/dashboard/issues/41)) ([4827ceb](https://github.com/julienpillaud/dashboard/commit/4827cebaf97fc344d1d738c75b72bf64db2a912f))
+* pos orphans and deletions ([#42](https://github.com/julienpillaud/dashboard/issues/42)) ([db86da5](https://github.com/julienpillaud/dashboard/commit/db86da5c4c07cccf21d977d80a5447225a834940))
+* UI improvements ([#39](https://github.com/julienpillaud/dashboard/issues/39)) ([906987c](https://github.com/julienpillaud/dashboard/commit/906987c33b450f5e586aff16daf9b5e6e7a7c797))
+
 ## [0.16.0](https://github.com/julienpillaud/dashboard/compare/0.15.0...0.16.0) (2026-12-06)
 
 
