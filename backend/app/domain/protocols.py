@@ -59,6 +59,8 @@ class POSManagerProtocol(Protocol):
         price: Decimal,
     ) -> RawArticle: ...
 
+    async def delete_article(self, article_id: str) -> None: ...
+
 
 class PDFConverterProtocol(Protocol):
     def stream_pdf(

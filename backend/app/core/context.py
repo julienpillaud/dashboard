@@ -7,6 +7,7 @@ from app.domain.context import ContextProtocol
 from app.domain.inventories.repository import InventoryRepositoryProtocol
 from app.domain.labels.repository import LabelBatchRepositoryProtocol
 from app.domain.origins.repository import OriginRepositoryProtocol
+from app.domain.orphans.repository import OrphanRepositoryProtocol
 from app.domain.pricing.repository import PricingRuleRepositoryProtocol
 from app.domain.protocols import POSManagerProtocol
 from app.domain.refresh_tokens.repository import RefreshTokenRepositoryProtocol
@@ -19,6 +20,7 @@ from app.infrastructure.mongo.repositories.categories import CategoryRepository
 from app.infrastructure.mongo.repositories.inventories import InventoryRepository
 from app.infrastructure.mongo.repositories.labels import LabelBatchRepository
 from app.infrastructure.mongo.repositories.origins import OriginRepository
+from app.infrastructure.mongo.repositories.orphans import OrphanRepository
 from app.infrastructure.mongo.repositories.pricing_rules import PricingRuleRepository
 from app.infrastructure.mongo.repositories.refresh_tokens import RefreshTokenRepository
 from app.infrastructure.mongo.repositories.stores import StoreRepository
@@ -67,6 +69,10 @@ class Context(ContextProtocol):
     @cached_property
     def origin_repository(self) -> OriginRepositoryProtocol:
         return OriginRepository(database=self.database, session=self.session)
+
+    @cached_property
+    def orphan_repository(self) -> OrphanRepositoryProtocol:
+        return OrphanRepository(database=self.database, session=self.session)
 
     @cached_property
     def article_repository(self) -> ArticleRepositoryProtocol:

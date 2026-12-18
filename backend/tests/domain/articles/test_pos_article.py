@@ -28,6 +28,8 @@ OTHER_PRICE = Decimal("32.00")
         (POSStatus.SYNCED, False, OTHER_PRICE, PosAction.UPDATE),
         (POSStatus.SYNCED, False, PRICE, PosAction.NONE),
         (POSStatus.DRIFTED, False, PRICE, PosAction.UPDATE),
+        (POSStatus.DELETED, False, PRICE, PosAction.CREATE),
+        (POSStatus.DELETED, True, OTHER_PRICE, PosAction.CREATE),
     ],
 )
 def test_required_action(

@@ -13,7 +13,7 @@ from tests.mocks.pos_manager import FakePOSManager
 PRICE = Decimal("9.90")
 
 
-def test_restore_not_created(
+def test_update_pos_articles_not_created(
     factory: Factory,
     tokens: None,
     client: TestClient,
@@ -40,7 +40,26 @@ def test_restore_not_created(
     assert after["updated_at"] == before["updated_at"]
 
 
-def test_restore_out_of_sync(
+def test_update_pos_articles_deleted(
+    factory: Factory,
+    tokens: None,
+    client: TestClient,
+    fake_pos_manager: FakePOSManager,
+) -> None:
+    article = factory.articles.create_one(price=PRICE, status=POSStatus.DELETED)
+
+    response = client.put(f"/api/articles/{article.id}/pos-articles")
+
+    assert response.status_code == status.HTTP_200_OK
+    # Created again in every store, with the values of the article
+    assert len(fake_pos_manager.articles) == len(article.store_mapping)
+    for mapping in response.json()["store_mapping"].values():
+        assert mapping["status"] == POSStatus.SYNCED
+        assert mapping["price"] == float(PRICE)
+        assert mapping["raw"]["name"] == article.name
+
+
+def test_update_pos_articles_out_of_sync(
     factory: Factory,
     tokens: None,
     client: TestClient,
@@ -60,7 +79,7 @@ def test_restore_out_of_sync(
         assert mapping["price"] == float(PRICE)
 
 
-def test_restore_synced_calls_nothing(
+def test_update_pos_articles_synced_calls_nothing(
     factory: Factory,
     tokens: None,
     client: TestClient,
@@ -77,7 +96,7 @@ def test_restore_synced_calls_nothing(
         assert mapping["status"] == POSStatus.SYNCED
 
 
-def test_restore_pos_failure(
+def test_update_pos_articles_pos_failure(
     factory: Factory,
     tokens: None,
     client: TestClient,
@@ -93,7 +112,7 @@ def test_restore_pos_failure(
         assert mapping["price"] == float(PRICE)
 
 
-def test_restore_category_missing_in_the_pos(
+def test_update_pos_articles_category_missing_in_the_pos(
     factory: Factory,
     tokens: None,
     client: TestClient,
@@ -114,7 +133,7 @@ def test_restore_category_missing_in_the_pos(
     assert fake_pos_manager.articles == []
 
 
-def test_restore_not_found(
+def test_update_pos_articles_not_found(
     tokens: None,
     client: TestClient,
 ) -> None:

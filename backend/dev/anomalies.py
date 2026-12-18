@@ -2,8 +2,10 @@
 
 Run after just db-local, once the real anomalies are fixed. Each case is made
 on a different article, picked at random among the synced ones, and printed
-so it can be found in the anomalies tab. Then click "Synchroniser": the drifts
-are detected, the other statuses are already set.
+so it can be found in the anomalies tab. Several anomalies are grouped on one
+article when they can be. Then click "Synchroniser": the drifts, the deletion
+and the article created in the POS are detected, the other statuses are
+already set.
 
 Only the local database and the fake POS of each store are changed: the
 settings always point to the local MongoDB here (mongo_local=True).
@@ -15,6 +17,7 @@ import random
 from collections.abc import Callable
 from typing import NamedTuple
 
+from bson import ObjectId
 from cleanstack.mongo import MongoDocument
 from pymongo import MongoClient
 from pymongo.database import Database
@@ -61,65 +64,60 @@ def pos_price(store: Store, article: MongoDocument) -> float:
     return float(article["store_mapping"][store.id]["raw"]["full_price"])
 
 
-def name_changed(local: Local, article: MongoDocument) -> str:
-    store = local.stores["pessac"]
-    change_in_pos(store, article, {"name": f"{article['name']} (caisse)"})
-    return f"nom modifié dans la caisse de {store.name}"
-
-
-def price_changed(local: Local, article: MongoDocument) -> str:
-    store = local.stores["angouleme"]
-    change_in_pos(store, article, {"full_price": pos_price(store, article) + 1})
-    return f"prix modifié dans la caisse de {store.name}"
-
-
-def category_changed(local: Local, article: MongoDocument) -> str:
-    store = local.stores["pessac"]
-    current_id = article["store_mapping"][store.id]["raw"]["category_id"]
+def random_other_pos_id(
+    local: Local,
+    collection: str,
+    store: Store,
+    current_ids: list[str],
+) -> str:
+    # A category or a tax of this store, other than the current one(s)
     other_ids = []
-    for category in local.database["categories"].find():
-        pos_category = category["store_mapping"].get(store.id)
-        if pos_category is not None and pos_category["id"] != current_id:
-            other_ids.append(pos_category["id"])
-
-    change_in_pos(store, article, {"category_id": random.choice(other_ids)})
-    return f"catégorie modifiée dans la caisse de {store.name}"
+    for entity in local.database[collection].find():
+        pos_entity = entity["store_mapping"].get(store.id)
+        if pos_entity is not None and pos_entity["id"] not in current_ids:
+            other_ids.append(pos_entity["id"])
+    return random.choice(other_ids)
 
 
-def tax_changed(local: Local, article: MongoDocument) -> str:
+def drifted(local: Local, article: MongoDocument) -> str:
+    # Every field compared, in one store, and a category unknown to the app in another
     store = local.stores["pessac"]
-    current_ids = article["store_mapping"][store.id]["raw"]["taxes"]
-    other_ids = []
-    for tax in local.database["taxes"].find():
-        pos_tax = tax["store_mapping"].get(store.id)
-        if pos_tax is not None and pos_tax["id"] not in current_ids:
-            other_ids.append(pos_tax["id"])
-
-    change_in_pos(store, article, {"taxes": [random.choice(other_ids)]})
-    return f"TVA modifiée dans la caisse de {store.name}"
-
-
-def category_unknown(local: Local, article: MongoDocument) -> str:
-    store = local.stores["pessac"]
-    change_in_pos(store, article, {"category_id": "unknown-category"})
-    return f"catégorie inconnue du dashboard dans la caisse de {store.name}"
-
-
-def several_fields_changed(local: Local, article: MongoDocument) -> str:
-    store = local.stores["pessac"]
+    raw = article["store_mapping"][store.id]["raw"]
     changes = {
         "name": f"{article['name']} (caisse)",
         "full_price": pos_price(store, article) + 1,
+        "category_id": random_other_pos_id(
+            local, "categories", store, current_ids=[raw["category_id"]]
+        ),
+        "taxes": [random_other_pos_id(local, "taxes", store, current_ids=raw["taxes"])],
     }
     change_in_pos(store, article, changes)
-    return f"nom et prix modifiés dans la caisse de {store.name}"
+
+    other_store = local.stores["sainte-eulalie"]
+    change_in_pos(other_store, article, {"category_id": "unknown-category"})
+    return (
+        f"nom, prix, catégorie et TVA modifiés dans la caisse de {store.name},"
+        f" catégorie inconnue du dashboard dans celle de {other_store.name}"
+    )
 
 
-def drift_in_two_stores(local: Local, article: MongoDocument) -> str:
-    stores = [local.stores["pessac"], local.stores["sainte-eulalie"]]
-    for store in stores:
-        change_in_pos(store, article, {"full_price": pos_price(store, article) + 1})
-    return f"prix modifié dans les caisses de {stores[0].name} et {stores[1].name}"
+def deleted(local: Local, article: MongoDocument) -> str:
+    # As Tactill does: a deleted article is only marked as deprecated
+    store = local.stores["angouleme"]
+    change_in_pos(store, article, {"deprecated": True})
+    return f"supprimé dans la caisse de {store.name}"
+
+
+def orphan(local: Local, article: MongoDocument) -> str:
+    # A copy of the article, created by hand in the POS: no article of the app is
+    # linked to it (the article itself is left as it is). It keeps the category of
+    # the article, a category of the app: it is listed
+    store = local.stores["pessac"]
+    pos_id = article["store_mapping"][store.id]["raw"]["id"]
+    raw = store.pos["articles"].find_one({"id": pos_id}, projection={"_id": False})
+    assert raw is not None
+    store.pos["articles"].insert_one(raw | {"id": str(ObjectId())})
+    return f"créé une seconde fois, à la main, dans la caisse de {store.name}"
 
 
 def not_created(local: Local, article: MongoDocument) -> str:
@@ -139,24 +137,16 @@ def out_of_sync(local: Local, article: MongoDocument) -> str:
 
 
 CASES: list[Callable[[Local, MongoDocument], str]] = [
-    name_changed,
-    price_changed,
-    category_changed,
-    tax_changed,
-    category_unknown,
-    several_fields_changed,
-    drift_in_two_stores,
+    drifted,
+    deleted,
+    orphan,
     not_created,
     out_of_sync,
 ]
 
 
 def is_usable(local: Local, article: MongoDocument) -> bool:
-    """True if the article is synced in every store, and read by the synchronization.
-
-    The synchronization only reads the articles in stock with a price and a stock
-    (as Tactill): a change on another one would never be seen.
-    """
+    """True if the article is synced in every store, and still in each POS."""
     for store in local.stores.values():
         pos_article = article["store_mapping"].get(store.id)
         if pos_article is None or pos_article["status"] != "synced":
@@ -165,9 +155,7 @@ def is_usable(local: Local, article: MongoDocument) -> bool:
         raw = store.pos["articles"].find_one({"id": pos_article["raw"]["id"]})
         if raw is None:
             return False
-        if raw["deprecated"] or not raw["in_stock"]:
-            return False
-        if raw["full_price"] is None or raw["stock_quantity"] is None:
+        if raw["deprecated"]:
             return False
 
     return True

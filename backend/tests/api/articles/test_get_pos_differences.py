@@ -19,14 +19,15 @@ def drift(
     article: Article,
     store_id: str,
     changes: dict[str, object],
+    pos_status: POSStatus = POSStatus.DRIFTED,
 ) -> None:
-    # As the synchronization leaves it: the raw changed by hand in the POS
+    # As the synchronization leaves it: the POS has other values than the app
     raw_changes = {f"store_mapping.{store_id}.raw.{k}": v for k, v in changes.items()}
     database["articles"].update_one(
         {"_id": article.id},
         {
             "$set": {
-                f"store_mapping.{store_id}.status": POSStatus.DRIFTED,
+                f"store_mapping.{store_id}.status": pos_status,
                 **raw_changes,
             }
         },
@@ -131,6 +132,57 @@ def test_no_tax_in_the_pos(
     assert response.json()[0]["differences"] == [
         {"field": PosField.TAX, "app": str(article.tax_rate), "pos": None}
     ]
+
+
+def test_update_failed_shows_the_values_not_sent(
+    factory: Factory,
+    tokens: None,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    article = factory.articles.create_one(price=PRICE)
+    store_id = next(iter(article.store_mapping))
+    # The POS still has its old price: the update to the price of the app failed
+    drift(
+        database,
+        article=article,
+        store_id=store_id,
+        changes={"full_price": POS_PRICE},
+        pos_status=POSStatus.OUT_OF_SYNC,
+    )
+
+    response = client.get(f"/api/articles/{article.id}/pos-differences")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()[0]["differences"] == [
+        {"field": PosField.PRICE, "app": "9.9", "pos": "12.5"}
+    ]
+
+
+def test_no_differences_when_the_category_is_unknown_in_the_pos(
+    factory: Factory,
+    tokens: None,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    article = factory.articles.create_one()
+    store_id = next(iter(article.store_mapping))
+    drift(
+        database,
+        article=article,
+        store_id=store_id,
+        changes={"name": "Changed in the POS"},
+    )
+    # The category of the article has no Tactill id in this store
+    database["categories"].update_one(
+        {"name": article.category},
+        {"$unset": {f"store_mapping.{store_id}": ""}},
+    )
+
+    response = client.get(f"/api/articles/{article.id}/pos-differences")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()[0]["differences"] == []
 
 
 def test_no_differences_when_not_drifted(
