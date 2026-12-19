@@ -28,6 +28,6 @@ const FAILURE_TOKENS = {
     :dt="display.kind === 'failure' ? FAILURE_TOKENS : undefined"
   >
     <i :class="['oi', display.icon, 'text-xs', { 'text-red-500': display.kind === 'failure' }]" />
-    <span>{{ display.label }}</span>
+    <span class="whitespace-nowrap">{{ display.label }}</span>
   </Tag>
 </template>

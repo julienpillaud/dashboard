@@ -55,6 +55,15 @@ app.use(OpenVue, {
       darkModeSelector: false,
     },
   },
+  pt: {
+    // Every table: no cell or header goes on two lines (the table scrolls instead),
+    // and the paginator only keeps a bottom padding, the same as the page top padding
+    // above it (pt-2), so it sits centered. "!": the theme padding would win otherwise
+    datatable: {
+      root: 'whitespace-nowrap',
+      pcPaginator: { root: 'pt-0! pb-2!' },
+    },
+  },
 })
 
 app.mount('#app')

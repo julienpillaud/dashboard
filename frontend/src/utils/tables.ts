@@ -10,3 +10,14 @@ export const NUMBER_COLUMN = {
 export const CARD_TABLE_TOKENS = {
   headerCell: { background: '{slate.50}' },
 }
+
+// Paginator: on mobile (below md) only "‹ 3 / 12 ›", the full one from md.
+// A new object each time: the Paginator replaces the strings of the object it gets
+// with arrays, so a shared object crashes the next table that uses it (blank page).
+export function paginatorTemplate() {
+  return {
+    '767px': 'PrevPageLink CurrentPageReport NextPageLink',
+    default: 'FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink RowsPerPageDropdown',
+  }
+}
+export const PAGINATOR_REPORT = '{currentPage} / {totalPages}'

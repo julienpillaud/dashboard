@@ -6,7 +6,8 @@ import { RouterView } from 'vue-router'
 
 <template>
   <RouterView />
-  <Toast />
+  <!-- 25rem wide by default: never wider than the screen minus its 20px offset on each side -->
+  <Toast class="max-w-[calc(100vw-2.5rem)]" />
   <!-- Shared by every useConfirm().require() call, opened next to its target -->
   <ConfirmPopup />
 </template>

@@ -199,7 +199,7 @@ const fixArticle = async () => {
     :modal="false"
     :dismissable="false"
     :header="article?.name"
-    class="w-xl!"
+    class="w-full! max-w-xl!"
     @update:visible="emit('update:visible', $event)"
   >
     <div v-if="article" class="flex flex-col gap-4">

@@ -24,6 +24,8 @@ import { useLabelSelection } from '@/composables/useLabelSelection'
 import { useStores } from '@/composables/useStores'
 import type { Article } from '@/types/articles'
 import { formatCurrency, formatVolume } from '@/utils/format'
+import { ICON_ONLY_ON_MOBILE } from '@/utils/mobile'
+import { PAGINATOR_REPORT, paginatorTemplate } from '@/utils/tables'
 // =============================================================================
 // State
 const {
@@ -131,7 +133,7 @@ watch(stores, (value) => {
           <InputText
             v-model="search"
             placeholder="Rechercher…"
-            class="w-60"
+            class="w-full md:w-60"
             @input="onSearchInput"
           />
           <InputIcon v-show="search" class="oi oi-times cursor-pointer" @click="clearSearch" />
@@ -151,7 +153,7 @@ watch(stores, (value) => {
         >
           <template #option="slotProps">
             <i :class="slotProps.option.icon"></i>
-            <span class="whitespace-nowrap">{{ slotProps.option.label }}</span>
+            <span class="hidden md:inline whitespace-nowrap">{{ slotProps.option.label }}</span>
             <Badge
               v-if="slotProps.option.value === 'selection'"
               :value="items.length"
@@ -177,6 +179,7 @@ watch(stores, (value) => {
         <Button
           v-if="tab === 'selection'"
           label="Vider"
+          :pt="ICON_ONLY_ON_MOBILE"
           icon="oi oi-trash"
           severity="secondary"
           outlined
@@ -187,6 +190,7 @@ watch(stores, (value) => {
         <Button
           v-if="tab === 'selection'"
           label="Générer"
+          :pt="ICON_ONLY_ON_MOBILE"
           icon="oi oi-bolt"
           size="small"
           :disabled="items.length === 0 || !store"
@@ -196,7 +200,7 @@ watch(stores, (value) => {
       </template>
     </AppToolbar>
 
-    <main class="flex-1 min-h-0 px-6 py-4 flex flex-col">
+    <main class="flex-1 min-h-0 px-4 pt-2 pb-4 flex flex-col">
       <!-- ------------------------------------------------------------------ -->
       <!-- Articles -->
       <!-- Same empty state as the articles page -->
@@ -215,6 +219,8 @@ watch(stores, (value) => {
         size="small"
         paginator
         paginatorPosition="top"
+        :paginatorTemplate="paginatorTemplate()"
+        :currentPageReportTemplate="PAGINATOR_REPORT"
         :rowsPerPageOptions="PAGE_SIZE_OPTIONS"
         lazy
         :loading="loading"

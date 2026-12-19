@@ -287,7 +287,7 @@ watch([() => form.value.category, () => form.value.total_cost, () => form.value.
     :draggable="false"
     modal
     :header="isEditMode ? 'Modifier l\'article' : 'Nouvel article'"
-    :style="{ width: '50vw' }"
+    class="w-[calc(100vw-2rem)] max-w-3xl"
   >
     <div class="pt-2">
       <FloatLabel variant="on">
@@ -306,10 +306,10 @@ watch([() => form.value.category, () => form.value.total_cost, () => form.value.
       </FloatLabel>
     </div>
 
-    <div class="flex flex-col gap-4 pt-4">
+    <div class="flex flex-col gap-3 pt-3">
       <template v-if="selectedCategory">
         <!-- --------------------------------------------------------------- -->
-        <div class="grid grid-cols-1 gap-4">
+        <div class="grid grid-cols-1 gap-3">
           <FloatLabel variant="on">
             <InputText
               id="article-name"
@@ -325,7 +325,10 @@ watch([() => form.value.category, () => form.value.total_cost, () => form.value.
           </FloatLabel>
         </div>
         <!-- --------------------------------------------------------------- -->
-        <div class="grid grid-cols-2 gap-4">
+        <!-- The grids choose their number of columns from the room they have (auto-fill):
+             in the 48rem wide dialog, minmax(16rem) gives 2 columns, minmax(12rem) 3
+             and minmax(9rem) (store cards) 4; all give 1 column on a phone -->
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
           <!-- Volume -->
           <div v-if="show('volume')" class="flex gap-1">
             <FloatLabel variant="on" class="flex-1">
@@ -397,7 +400,7 @@ watch([() => form.value.category, () => form.value.total_cost, () => form.value.
         <!-- --------------------------------------------------------------- -->
         <!-- Prices -->
         <div>
-          <div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
             <FloatLabel variant="on">
               <InputNumber
                 inputId="total_cost"
@@ -429,54 +432,66 @@ watch([() => form.value.category, () => form.value.total_cost, () => form.value.
             </FloatLabel>
           </div>
 
-          <!-- One row per store: the v-for div is "contents" so its cells sit in the grid -->
-          <div class="grid grid-cols-[auto_1fr_1fr_1fr_1fr] items-center gap-x-3 gap-y-3 mt-4">
-            <span class="text-sm text-slate-500">Magasin</span>
-            <span class="text-sm text-slate-500">PVC</span>
-            <span class="text-sm text-slate-500">Prix TTC</span>
-            <span class="text-sm text-slate-500">Marge</span>
-            <span class="text-sm text-slate-500">Taux</span>
-
-            <div v-for="store in stores" :key="store.id" class="contents">
+          <!-- One discreet card per store -->
+          <div class="flex flex-col gap-3 mt-3">
+            <div
+              v-for="store in stores"
+              :key="store.id"
+              class="flex flex-col gap-3 rounded-lg border border-slate-200 p-3"
+            >
               <span class="font-medium">{{ store.name }}</span>
-              <InputNumber
-                :modelValue="recommendedPrices[store.id]"
-                :aria-label="`PVC ${store.name}`"
-                mode="currency"
-                currency="EUR"
-                locale="fr-FR"
-                disabled
-                fluid
-              />
-              <InputNumber
-                v-model="form.prices[store.id]"
-                :aria-label="`Prix TTC ${store.name}`"
-                :inputClass="priceColorClass(store.id)"
-                :invalid="submitAttempted && !form.prices[store.id]"
-                mode="currency"
-                currency="EUR"
-                locale="fr-FR"
-                :min="0.01"
-                :step="0.1"
-                fluid
-              />
-              <InputNumber
-                :modelValue="marginAmount(store.id)"
-                :aria-label="`Marge ${store.name}`"
-                mode="currency"
-                currency="EUR"
-                locale="fr-FR"
-                disabled
-                fluid
-              />
-              <InputNumber
-                :modelValue="marginRate(store.id)"
-                :aria-label="`Taux ${store.name}`"
-                :maxFractionDigits="1"
-                suffix=" %"
-                disabled
-                fluid
-              />
+              <div class="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+                <FloatLabel variant="on">
+                  <InputNumber
+                    :inputId="`pvc-${store.id}`"
+                    :modelValue="recommendedPrices[store.id]"
+                    mode="currency"
+                    currency="EUR"
+                    locale="fr-FR"
+                    disabled
+                    fluid
+                  />
+                  <label :for="`pvc-${store.id}`">PVC</label>
+                </FloatLabel>
+                <FloatLabel variant="on">
+                  <InputNumber
+                    :inputId="`price-${store.id}`"
+                    v-model="form.prices[store.id]"
+                    :inputClass="priceColorClass(store.id)"
+                    :invalid="submitAttempted && !form.prices[store.id]"
+                    mode="currency"
+                    currency="EUR"
+                    locale="fr-FR"
+                    :min="0.01"
+                    :step="0.1"
+                    fluid
+                  />
+                  <label :for="`price-${store.id}`">Prix TTC</label>
+                </FloatLabel>
+                <FloatLabel variant="on">
+                  <InputNumber
+                    :inputId="`margin-amount-${store.id}`"
+                    :modelValue="marginAmount(store.id)"
+                    mode="currency"
+                    currency="EUR"
+                    locale="fr-FR"
+                    disabled
+                    fluid
+                  />
+                  <label :for="`margin-amount-${store.id}`">Marge</label>
+                </FloatLabel>
+                <FloatLabel variant="on">
+                  <InputNumber
+                    :inputId="`margin-rate-${store.id}`"
+                    :modelValue="marginRate(store.id)"
+                    :maxFractionDigits="1"
+                    suffix=" %"
+                    disabled
+                    fluid
+                  />
+                  <label :for="`margin-rate-${store.id}`">Taux</label>
+                </FloatLabel>
+              </div>
             </div>
           </div>
         </div>
@@ -484,7 +499,7 @@ watch([() => form.value.category, () => form.value.total_cost, () => form.value.
         <!-- Deposit -->
         <template v-if="show('deposit_unit')">
           <div>
-            <div class="grid grid-cols-3 gap-4">
+            <div class="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
               <FloatLabel variant="on">
                 <InputNumber
                   v-model="form.details.deposit.unit"
