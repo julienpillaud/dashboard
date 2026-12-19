@@ -69,6 +69,8 @@ const toast = useToast()
 const expandedRows = ref({})
 const synchronizing = ref(false)
 const dialogVisible = ref(false)
+// Changed on each opening: the dialog is recreated with a fresh form
+const dialogKey = ref(0)
 
 const selectedArticle = ref<Article | null>(null)
 const anomalyDrawerVisible = ref(false)
@@ -181,6 +183,7 @@ const getAnomalyStatuses = (article: Article) => {
 
 const onRowClick = (event: DataTableRowClickEvent) => {
   selectedArticle.value = event.data
+  dialogKey.value++
   dialogVisible.value = true
 }
 
@@ -199,6 +202,7 @@ const onAnomalyClick = (event: DataTableRowClickEvent) => {
 
 const openCreateDialog = () => {
   selectedArticle.value = null
+  dialogKey.value++
   dialogVisible.value = true
 }
 // =============================================================================
@@ -512,6 +516,7 @@ watch(anomalies, (value) => {
     />
 
     <ArticleFormDialog
+      :key="dialogKey"
       v-model:visible="dialogVisible"
       :article="selectedArticle"
       @saved="onArticleSaved"

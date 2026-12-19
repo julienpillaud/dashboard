@@ -23,15 +23,29 @@ anomalies:
 preprod:
     docker compose -f compose-preprod.yaml up -d --build
 
+lint: lint-back lint-front
+
 [working-directory('backend')]
-lint:
+lint-back:
     uv run ruff check --fix || true
     uv run ruff format
     uv run ty check
 
+[working-directory('frontend')]
+lint-front:
+    bun run lint
+    bun run format
+    bun run type-check
+
+tests: tests-back tests-front
+
 [working-directory('backend')]
-tests *options="":
+tests-back *options="":
     uv run pytest {{ options }}
+
+[working-directory('frontend')]
+tests-front *options="":
+    bun run test {{ options }}
 
 [working-directory('frontend')]
 build-front:
