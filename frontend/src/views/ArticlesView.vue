@@ -34,7 +34,13 @@ import {
   getMarginAmountSeverity,
   getMarginRateSeverity,
 } from '@/utils/margins'
-import { CARD_TABLE_TOKENS, NUMBER_COLUMN } from '@/utils/tables'
+import { ICON_ONLY_ON_MOBILE } from '@/utils/mobile'
+import {
+  CARD_TABLE_TOKENS,
+  NUMBER_COLUMN,
+  PAGINATOR_REPORT,
+  paginatorTemplate,
+} from '@/utils/tables'
 // =============================================================================
 // State
 const {
@@ -233,7 +239,7 @@ watch(anomalies, (value) => {
           <InputText
             v-model="search"
             placeholder="Rechercher…"
-            class="w-60"
+            class="w-full md:w-60"
             @input="onSearchInput"
           />
           <InputIcon v-show="search" class="oi oi-times cursor-pointer" @click="clearSearch" />
@@ -253,7 +259,7 @@ watch(anomalies, (value) => {
         >
           <template #option="slotProps">
             <i :class="slotProps.option.icon"></i>
-            <span class="whitespace-nowrap">{{ slotProps.option.label }}</span>
+            <span class="hidden md:inline whitespace-nowrap">{{ slotProps.option.label }}</span>
             <!-- Only when there is something to look at -->
             <Badge
               v-if="slotProps.option.value === 'anomalies' && anomaliesCount > 0"
@@ -269,18 +275,25 @@ watch(anomalies, (value) => {
         <div class="flex items-center gap-2">
           <Button
             label="Synchroniser"
+            :pt="ICON_ONLY_ON_MOBILE"
             icon="oi oi-sync"
             severity="secondary"
             size="small"
             :loading="synchronizing"
             @click="synchronize"
           />
-          <Button label="Nouveau" icon="oi oi-plus" size="small" @click="openCreateDialog" />
+          <Button
+            label="Nouveau"
+            :pt="ICON_ONLY_ON_MOBILE"
+            icon="oi oi-plus"
+            size="small"
+            @click="openCreateDialog"
+          />
         </div>
       </template>
     </AppToolbar>
 
-    <main class="flex-1 min-h-0 px-6 py-4 flex flex-col">
+    <main class="flex-1 min-h-0 px-4 pt-2 pb-4 flex flex-col">
       <!-- Same empty state as the other pages: centered, then raised by 64px (pb-32) -->
       <!-- ------------------------------------------------------------------ -->
       <!-- Articles -->
@@ -300,6 +313,8 @@ watch(anomalies, (value) => {
         size="small"
         paginator
         paginatorPosition="top"
+        :paginatorTemplate="paginatorTemplate()"
+        :currentPageReportTemplate="PAGINATOR_REPORT"
         :rowsPerPageOptions="PAGE_SIZE_OPTIONS"
         lazy
         :loading="loading"
@@ -349,6 +364,7 @@ watch(anomalies, (value) => {
                   v-if="slotProps.data.details.origin?.code"
                   :src="`https://flagcdn.com/${slotProps.data.details.origin.code.toLowerCase()}.svg`"
                   width="18"
+                  class="max-w-none"
                 />
                 <span>{{ slotProps.data.details.origin?.name }}</span>
               </div>
