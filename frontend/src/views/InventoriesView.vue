@@ -15,6 +15,7 @@ import { useStores } from '@/composables/useStores'
 import api from '@/services/api'
 import type { Inventory } from '@/types/inventories'
 import { formatCurrency, formatDateTime } from '@/utils/format'
+import { ICON_ONLY_ON_MOBILE } from '@/utils/mobile'
 import { CARD_TABLE_TOKENS, NUMBER_COLUMN } from '@/utils/tables'
 // =============================================================================
 // State
@@ -130,6 +131,7 @@ watch(storeId, () => {
       <template #right>
         <Button
           label="Nouveau"
+          :pt="ICON_ONLY_ON_MOBILE"
           icon="oi oi-plus"
           size="small"
           :loading="creating"
@@ -139,7 +141,7 @@ watch(storeId, () => {
       </template>
     </AppToolbar>
 
-    <main class="flex-1 min-h-0 px-6 py-4 flex flex-col gap-4">
+    <main class="flex-1 min-h-0 px-4 pt-2 pb-4 flex flex-col gap-4">
       <Message v-if="error" severity="error" closable @close="error = ''">{{ error }}</Message>
 
       <!-- Nothing before the first list: it appears at once instead of growing from an empty card -->

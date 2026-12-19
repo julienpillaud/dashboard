@@ -14,8 +14,9 @@ defineProps<{
       class="flex items-center justify-between gap-2 px-3.5 py-3"
       :class="{ 'border-b border-slate-100': $slots.default }"
     >
-      <div class="flex items-center gap-2">
-        <span class="text-base font-bold text-slate-900">{{ storeName }}</span>
+      <!-- Nothing breaks in the middle: the status goes whole under the name when it lacks room -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="whitespace-nowrap text-base font-bold text-slate-900">{{ storeName }}</span>
         <slot name="status" />
       </div>
       <span v-if="price !== null" class="text-sm font-semibold text-slate-900">
