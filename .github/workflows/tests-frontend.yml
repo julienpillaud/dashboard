@@ -9,7 +9,7 @@ on:
 
 jobs:
 
-  tests:
+  tests-frontend:
     runs-on: ubuntu-latest
 
     defaults:
