@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.18.0](https://github.com/julienpillaud/dashboard/compare/0.17.0...0.18.0) (2026-12-19)
+
+
+### Features
+
+* mobile responsive ([#43](https://github.com/julienpillaud/dashboard/issues/43)) ([afd5434](https://github.com/julienpillaud/dashboard/commit/afd5434bcde13fb08603c94f9d1ff8422082a5ee))
+
+
+### Bug Fixes
+
+* article form ([#45](https://github.com/julienpillaud/dashboard/issues/45)) ([6547a41](https://github.com/julienpillaud/dashboard/commit/6547a413f0f255da9c8dd2a351fde5c0074e7da3))
+
 ## [0.17.0](https://github.com/julienpillaud/dashboard/compare/0.16.0...0.17.0) (2026-12-18)
 
 
