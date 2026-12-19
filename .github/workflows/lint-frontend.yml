@@ -9,7 +9,7 @@ on:
 
 jobs:
 
-  lint:
+  lint-frontend:
     runs-on: ubuntu-latest
 
     defaults:
