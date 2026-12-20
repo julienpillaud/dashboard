@@ -48,7 +48,14 @@ def test_sends_the_pos_stock_when_it_differs() -> None:
         raws=[build_raw(article, stock=2)],
     )
 
-    assert stocks == [OnlineStock(sku=get_online_sku(article), stock=POS_STOCK)]
+    assert stocks == [
+        OnlineStock(
+            sku=get_online_sku(article),
+            stock=POS_STOCK,
+            name=article.name,
+            previous_stock=2,
+        )
+    ]
 
 
 def test_sends_nothing_when_the_stock_is_the_same() -> None:

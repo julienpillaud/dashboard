@@ -51,7 +51,14 @@ def plan_online_stocks(
         if online_raw is None or online_raw.stock == pos_raw.stock_quantity:
             continue
 
-        stocks.append(OnlineStock(sku=sku, stock=pos_raw.stock_quantity))
+        stocks.append(
+            OnlineStock(
+                sku=sku,
+                stock=pos_raw.stock_quantity,
+                name=article.name,
+                previous_stock=online_raw.stock,
+            )
+        )
 
     return stocks
 
@@ -74,11 +81,26 @@ async def push_online_stocks(
         return
 
     stocks = plan_online_stocks(store=store, articles=articles, raws=raws)
+    logger.info(
+        f"Online shop of store {store.name}: {len(raws)} products read,"
+        f" {len(stocks)} stocks to send"
+    )
+
+    sent = 0
     for stock in stocks:
         try:
             await manager.update_stock(sku=stock.sku, stock=stock.stock)
         except OnlineShopError as error:
             logger.warning(
-                f"Failed to update the stock of {stock.sku}"
+                f"Failed to update the stock of {stock.name} ({stock.sku})"
                 f" in the online shop of store {store.name}: {error}"
             )
+            continue
+
+        sent += 1
+        logger.info(
+            f"{stock.name} ({stock.sku}) in the online shop of store {store.name}:"
+            f" stock {stock.previous_stock} -> {stock.stock}"
+        )
+
+    logger.info(f"Online shop of store {store.name}: {sent} stocks sent")

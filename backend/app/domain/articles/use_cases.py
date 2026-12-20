@@ -35,6 +35,7 @@ from app.domain.articles.references import (
 )
 from app.domain.context import ContextProtocol
 from app.domain.exceptions import NotFoundError
+from app.domain.logger import logger
 
 
 async def get_articles(
@@ -215,6 +216,7 @@ async def synchronize_articles(context: ContextProtocol, /) -> None:
     articles = await context.article_repository.get_all(
         pagination=Pagination(size=MAX_ARTICLES)
     )
+    logger.info(f"Synchronization of {len(articles.items)} articles")
 
     # Store the raws read in each article: new stocks, drifts, deletions
     updated_articles = []
@@ -229,6 +231,7 @@ async def synchronize_articles(context: ContextProtocol, /) -> None:
 
     # Only the articles that changed are saved
     await context.article_repository.update_many(updated_articles)
+    logger.info(f"Articles saved: {len(updated_articles)}")
 
     # Articles created by hand in the POS. A POS that did not answer keeps its
     # last orphans
@@ -249,6 +252,7 @@ async def synchronize_articles(context: ContextProtocol, /) -> None:
             store_id=store.id,
             orphans=orphans,
         )
+        logger.info(f"Orphans of store {store.name}: {len(orphans)}")
 
     # The online shops get the stocks just read in the POS of their store
     for store in references.stores:

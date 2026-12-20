@@ -24,3 +24,6 @@ class OnlineStock(NamedTuple):
 
     sku: str
     stock: int
+    # For the logs: the article and the stock the online shop had
+    name: str
+    previous_stock: int | None

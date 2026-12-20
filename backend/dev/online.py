@@ -1,125 +1,57 @@
-import argparse
-import asyncio
-import getpass
 import logging
 
-import httpx2
-from wizishop import AsyncWiziShopClient
+from bson.binary import UuidRepresentation
+from bson.codec_options import CodecOptions
+from cleanstack.mongo import MongoDocument
+from pymongo import MongoClient
 
-from app.core.context import Context
-from app.core.settings import Settings
-from app.domain.articles.entities.online import RawOnlineArticle
-from app.domain.stores.entities import Store
 from app.infrastructure.fake_online_shop.manager import (
+    FAKE_ONLINE_SHOP_DATABASE_PREFIX,
     get_fake_online_shop_database_name,
 )
-from app.infrastructure.mongo.resource import MongoResource
-from app.infrastructure.mongo.uow import MongoUnitOfWork
-from app.infrastructure.tactill.factory import TactillClientFactory
-from app.infrastructure.wizishop.manager import WizishopManager
-from scripts.online import link_articles
 
 logger = logging.getLogger("dev.online")
 
-
-async def read_online_shop(
-    http_client: httpx2.AsyncClient,
-    username: str,
-    password: str,
-) -> list[RawOnlineArticle]:
-    # Read only: the local copy never writes to the real online shop
-    client = await AsyncWiziShopClient.create(
-        username=username,
-        password=password,
-        http_client=http_client,
-    )
-    manager = WizishopManager(client=client)
-    return await manager.get_articles()
+# Store ids are UUIDs: read as such, to match the keys of the store_mapping
+STORE_CODEC_OPTIONS = CodecOptions(uuid_representation=UuidRepresentation.STANDARD)
 
 
-async def set_online_shop(context: Context, /, store: Store, username: str) -> None:
-    # As in production, but without the password: never used in the local copy
-    online_shop = {"username": username, "password": ""}
-    await context.database["stores"].update_one(
-        filter={"_id": store.id},
-        update={"$set": {"online_shop": online_shop}},
-    )
-
-
-async def seed_fake_online_shop(
-    context: Context,
-    /,
-    store: Store,
-    raws: list[RawOnlineArticle],
+def seed_fake_online_shops(
+    client: MongoClient[MongoDocument],
+    database_name: str,
 ) -> None:
-    # The fake online shop of the store starts as the real one
-    database_name = get_fake_online_shop_database_name(store.slug)
-    await context.resource.client.drop_database(database_name)
+    """Fill the fake online shop of each store from the local database.
 
-    documents = []
-    for raw in raws:
-        document = raw.model_dump()
-        documents.append(document)
-    collection = context.resource.client[database_name]["articles"]
-    if documents:
-        await collection.insert_many(documents)
-    logger.info(f"{database_name}: {len(documents)} articles")
-
-
-async def fill_online_shop(store_slug: str, username: str, password: str) -> None:
-    """Link the local articles to the real online shop, and fill the fake one.
-
-    Temporary, run once after just db-local:
-    uv run python -m dev.online <store slug> <Wizishop username>
-    The password is asked, never stored. To delete once production is linked
-    (scripts.online): db-local then copies the linked articles.
+    The articles keep the last copy received from the online shop of each store
+    (store_mapping.<store id>.online_shop.raw): each fake online shop
+    (fake_online_shop_pessac...) is replaced with these copies, so both start
+    consistent. Run at the end of dev.db_local (just db-local).
     """
-    settings = Settings(mongo_local=True)
-    http_client = httpx2.AsyncClient(timeout=settings.http_client_timeout)
-    resource = await MongoResource.from_settings(settings)
-    uow = MongoUnitOfWork(resource)
-    tactill_factory = TactillClientFactory(http_client=http_client)
-    context = Context(
-        uow=uow,
-        tactill_factory=tactill_factory,
-        http_client=http_client,
-    )
-    try:
-        store = await context.store_repository.get_by_slug(slug=store_slug)
-        if store is None:
-            raise SystemExit(f"Unknown store '{store_slug}'")
+    source = client[database_name]
 
-        if store.online_shop is None:
-            await set_online_shop(context, store=store, username=username)
+    logger.info(f"Filling the fake online shop of each store from '{database_name}'...")
+    # Remove every fake online shop, including the ones of stores that no longer
+    # exist or no longer have one
+    for name in client.list_database_names():
+        if name.startswith(FAKE_ONLINE_SHOP_DATABASE_PREFIX):
+            client.drop_database(name)
 
-        raws = await read_online_shop(
-            http_client=http_client,
-            username=username,
-            password=password,
-        )
-        await link_articles(context, store=store, raws=raws, dry_run=False)
-        await seed_fake_online_shop(context, store=store, raws=raws)
-    finally:
-        await http_client.aclose()
-        await resource.release()
+    # One fake online shop database per store with an online shop, by store id
+    stores = source.get_collection("stores", codec_options=STORE_CODEC_OPTIONS)
+    targets = {}
+    for store in stores.find({"online_shop": {"$ne": None}}, {"slug": 1}):
+        database = client[get_fake_online_shop_database_name(store["slug"])]
+        targets[str(store["_id"])] = database
 
+    raws_by_store: dict[str, list[MongoDocument]] = {}
+    for article in source["articles"].find({}, {"store_mapping": 1}):
+        for store_id, store_article in article["store_mapping"].items():
+            online_article = store_article.get("online_shop")
+            if online_article is not None and online_article["raw"] is not None:
+                raws_by_store.setdefault(store_id, []).append(online_article["raw"])
 
-def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
-
-    parser = argparse.ArgumentParser()
-    parser.add_argument("store", help="slug of the store, e.g. pessac")
-    parser.add_argument("username", help="Wizishop username")
-    args = parser.parse_args()
-    password = getpass.getpass("Wizishop password: ")
-
-    coroutine = fill_online_shop(
-        store_slug=args.store,
-        username=args.username,
-        password=password,
-    )
-    asyncio.run(coroutine)
-
-
-if __name__ == "__main__":
-    main()
+    for store_id, target in targets.items():
+        raws = raws_by_store.get(store_id, [])
+        if raws:
+            target["articles"].insert_many(raws)
+        logger.info(f"{target.name}.articles: {len(raws)} documents")

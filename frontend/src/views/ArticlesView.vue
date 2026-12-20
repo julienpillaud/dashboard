@@ -514,6 +514,6 @@ watch(anomalies, (value) => {
     />
 
     <!-- Blocks every interaction: a change made meanwhile could be overwritten -->
-    <AppOverlay v-if="synchronizing" message="Synchronisation avec les caisses…" />
+    <AppOverlay v-if="synchronizing" message="Synchronisation en cours…" />
   </div>
 </template>

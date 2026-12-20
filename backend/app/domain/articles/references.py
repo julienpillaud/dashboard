@@ -23,6 +23,12 @@ class References(NamedTuple):
     taxes: list[Tax]
     stores: list[Store]
 
+    def get_store_name(self, store_id: str) -> str:
+        for store in self.stores:
+            if str(store.id) == store_id:
+                return store.name
+        return store_id
+
     def get_category(self, name: str) -> Category | None:
         for category in self.categories:
             if category.name == name:

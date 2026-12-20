@@ -88,10 +88,13 @@ async def fetch_pos_articles(
 ) -> list[RawArticle] | None:
     try:
         manager = await context.get_pos_manager(store=store)
-        return await manager.get_articles(limit=MAX_ARTICLES)
+        raws = await manager.get_articles(limit=MAX_ARTICLES)
     except POSError as error:
         logger.warning(f"Failed to fetch articles for store {store.name}: {error}")
         return None
+
+    logger.info(f"POS of store {store.name}: {len(raws)} articles read")
+    return raws
 
 
 async def fetch_pos_snapshot(
@@ -234,6 +237,7 @@ def pull_from_pos(
     changed = False
     for store_id, store_article in article.store_mapping.items():
         pos_article = store_article.pos
+        store_name = references.get_store_name(store_id)
         # Not in this POS (creation failed, or already deleted): nothing to look for
         if pos_article.raw is None:
             continue
@@ -245,6 +249,7 @@ def pull_from_pos(
         raw = pos_snapshot.find(store_id=store_id, pos_id=pos_article.raw.id)
         if raw is None:
             pos_article.apply_pos_deletion()
+            logger.info(f"{article.name} in store {store_name}: deleted in the POS")
             changed = True
             continue
 
@@ -256,8 +261,21 @@ def pull_from_pos(
         )
         # Even when the raw did not change: a drift may already be in it
         # (changes made in the POS before drifts were detected)
+        old_stock = pos_article.raw.stock_quantity
+        old_status = pos_article.status
         if pos_article.apply_pos_raw(raw=raw, expected=expected):
             changed = True
+
+        if raw.stock_quantity != old_stock:
+            logger.info(
+                f"{article.name} in store {store_name}:"
+                f" stock {old_stock} -> {raw.stock_quantity}"
+            )
+        if pos_article.status != old_status:
+            logger.info(
+                f"{article.name} in store {store_name}:"
+                f" status {old_status} -> {pos_article.status}"
+            )
 
     return changed
 

@@ -1,4 +1,4 @@
-"""Prepare the local databases: a copy of the remote one and the fake POS.
+"""Prepare the local databases: a copy of the remote one, the fake POS and online shops.
 
 1. Copy the remote database into the local MongoDB (documents and indexes).
    The remote database is the one described in backend/.env (MONGO_USER,
@@ -9,6 +9,7 @@
 3. Remove the Tactill API keys and the online shop passwords: the local copy
    can never reach the real POS or the real online shop.
 4. Fill the fake POS of each store from it (see dev.seed_fake_pos).
+5. Fill the fake online shop of each store from it (see dev.online).
 
 Run it again to start over from a clean state (after simulating changes).
 Usage: just db-local (starts the local MongoDB container first)
@@ -23,6 +24,7 @@ from pymongo import MongoClient
 from pymongo.database import Database
 
 from app.core.settings import Settings
+from dev.online import seed_fake_online_shops
 from dev.seed_fake_pos import seed_fake_pos
 from migrations import load_migrations, run_migrations
 
@@ -109,6 +111,7 @@ def main() -> None:
         remove_pos_api_keys(target)
         remove_online_shop_passwords(target)
         seed_fake_pos(local_client, database_name)
+        seed_fake_online_shops(local_client, database_name)
 
     logger.info("Done. Use it with MONGO_LOCAL=true and POS_MODE=fake")
 
