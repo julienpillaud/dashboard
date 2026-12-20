@@ -29,7 +29,7 @@ const OTHER_ARTICLE: Article = {
   distributor: 'Domaine Laroche',
   details: { ...ARTICLE.details, origin: null, color: null },
   store_mapping: {
-    [STORE.id]: { store_name: 'Cave', price: 19.5, status: 'synced' },
+    [STORE.id]: { pos: { price: 19.5, status: 'synced' } },
   },
 }
 // =============================================================================

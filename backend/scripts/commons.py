@@ -1,6 +1,3 @@
-import argparse
-import json
-import logging.config
 from pathlib import Path
 
 import httpx2
@@ -11,25 +8,7 @@ from app.infrastructure.mongo.resource import MongoResource
 from app.infrastructure.mongo.uow import MongoUnitOfWork
 from app.infrastructure.tactill.factory import TactillClientFactory
 
-logger = logging.getLogger("app.migration")
 project_path = Path(__file__).parents[1]
-
-
-def setup_logging() -> None:
-    with open(project_path / "app/core/logging/config-dev.json") as f:
-        config = json.load(f)
-    logging.config.dictConfig(config)
-
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("database", nargs="?", default="migration")
-    parser.add_argument(
-        "--dry-run",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-    )
-    return parser
 
 
 def get_settings(database: str) -> Settings:
@@ -43,4 +22,5 @@ async def get_context(database: str) -> Context:
     return Context(
         uow=MongoUnitOfWork(resource),
         tactill_factory=TactillClientFactory(http_client=http_client),
+        http_client=http_client,
     )

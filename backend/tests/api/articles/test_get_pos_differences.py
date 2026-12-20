@@ -7,7 +7,8 @@ from fastapi.testclient import TestClient
 from pymongo.synchronous.database import Database
 
 from app.domain.articles.entities.articles import Article
-from app.domain.articles.entities.pos import PosField, POSStatus
+from app.domain.articles.entities.pos import PosField
+from app.domain.articles.entities.sync import SyncStatus
 from tests.factories.factory import Factory
 
 PRICE = Decimal("9.90")
@@ -19,15 +20,17 @@ def drift(
     article: Article,
     store_id: str,
     changes: dict[str, object],
-    pos_status: POSStatus = POSStatus.DRIFTED,
+    pos_status: SyncStatus = SyncStatus.DRIFTED,
 ) -> None:
     # As the synchronization leaves it: the POS has other values than the app
-    raw_changes = {f"store_mapping.{store_id}.raw.{k}": v for k, v in changes.items()}
+    raw_changes = {
+        f"store_mapping.{store_id}.pos.raw.{k}": v for k, v in changes.items()
+    }
     database["articles"].update_one(
         {"_id": article.id},
         {
             "$set": {
-                f"store_mapping.{store_id}.status": pos_status,
+                f"store_mapping.{store_id}.pos.status": pos_status,
                 **raw_changes,
             }
         },
@@ -40,8 +43,9 @@ def test_price_and_name_changed_in_one_store(
     client: TestClient,
     database: Database[MongoDocument],
 ) -> None:
-    article = factory.articles.create_one(price=PRICE)
-    store_id = next(iter(article.store_mapping))
+    stores = factory.stores.create_many(3)
+    article = factory.articles.create_one(stores=stores, price=PRICE)
+    store_id = str(stores[0].id)
     drift(
         database,
         article=article,
@@ -55,7 +59,7 @@ def test_price_and_name_changed_in_one_store(
     assert response.json() == [
         {
             "store_id": store_id,
-            "store_name": article.store_mapping[store_id].store_name,
+            "store_name": stores[0].name,
             "differences": [
                 {
                     "field": PosField.NAME,
@@ -148,7 +152,7 @@ def test_update_failed_shows_the_values_not_sent(
         article=article,
         store_id=store_id,
         changes={"full_price": POS_PRICE},
-        pos_status=POSStatus.OUT_OF_SYNC,
+        pos_status=SyncStatus.OUT_OF_SYNC,
     )
 
     response = client.get(f"/api/articles/{article.id}/pos-differences")

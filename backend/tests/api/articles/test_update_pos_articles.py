@@ -6,7 +6,7 @@ from fastapi import status
 from fastapi.testclient import TestClient
 from pymongo.synchronous.database import Database
 
-from app.domain.articles.entities.pos import POSStatus
+from app.domain.articles.entities.sync import SyncStatus
 from tests.factories.factory import Factory
 from tests.mocks.pos_manager import FakePOSManager
 
@@ -20,7 +20,7 @@ def test_update_pos_articles_not_created(
     fake_pos_manager: FakePOSManager,
     database: Database[MongoDocument],
 ) -> None:
-    article = factory.articles.create_one(price=PRICE, status=POSStatus.NOT_CREATED)
+    article = factory.articles.create_one(price=PRICE, status=SyncStatus.NOT_CREATED)
     before = database["articles"].find_one({"_id": article.id})
     assert before is not None
 
@@ -29,8 +29,9 @@ def test_update_pos_articles_not_created(
     assert response.status_code == status.HTTP_200_OK
     # Created in every store, with the values of the article
     assert len(fake_pos_manager.articles) == len(article.store_mapping)
-    for mapping in response.json()["store_mapping"].values():
-        assert mapping["status"] == POSStatus.SYNCED
+    for store_article in response.json()["store_mapping"].values():
+        mapping = store_article["pos"]
+        assert mapping["status"] == SyncStatus.SYNCED
         assert mapping["price"] == float(PRICE)
         assert mapping["raw"]["name"] == article.name
 
@@ -46,15 +47,16 @@ def test_update_pos_articles_deleted(
     client: TestClient,
     fake_pos_manager: FakePOSManager,
 ) -> None:
-    article = factory.articles.create_one(price=PRICE, status=POSStatus.DELETED)
+    article = factory.articles.create_one(price=PRICE, status=SyncStatus.DELETED)
 
     response = client.put(f"/api/articles/{article.id}/pos-articles")
 
     assert response.status_code == status.HTTP_200_OK
     # Created again in every store, with the values of the article
     assert len(fake_pos_manager.articles) == len(article.store_mapping)
-    for mapping in response.json()["store_mapping"].values():
-        assert mapping["status"] == POSStatus.SYNCED
+    for store_article in response.json()["store_mapping"].values():
+        mapping = store_article["pos"]
+        assert mapping["status"] == SyncStatus.SYNCED
         assert mapping["price"] == float(PRICE)
         assert mapping["raw"]["name"] == article.name
 
@@ -65,8 +67,8 @@ def test_update_pos_articles_out_of_sync(
     client: TestClient,
     fake_pos_manager: FakePOSManager,
 ) -> None:
-    article = factory.articles.create_one(price=PRICE, status=POSStatus.OUT_OF_SYNC)
-    pos_articles = [p.raw for p in article.store_mapping.values() if p.raw]
+    article = factory.articles.create_one(price=PRICE, status=SyncStatus.OUT_OF_SYNC)
+    pos_articles = [p.pos.raw for p in article.store_mapping.values() if p.pos.raw]
     fake_pos_manager.add_articles(pos_articles)
 
     response = client.put(f"/api/articles/{article.id}/pos-articles")
@@ -74,8 +76,9 @@ def test_update_pos_articles_out_of_sync(
     assert response.status_code == status.HTTP_200_OK
     # Sent again to every store, with the price stored in the app
     assert sorted(fake_pos_manager.update_calls) == sorted(p.id for p in pos_articles)
-    for mapping in response.json()["store_mapping"].values():
-        assert mapping["status"] == POSStatus.SYNCED
+    for store_article in response.json()["store_mapping"].values():
+        mapping = store_article["pos"]
+        assert mapping["status"] == SyncStatus.SYNCED
         assert mapping["price"] == float(PRICE)
 
 
@@ -92,8 +95,9 @@ def test_update_pos_articles_synced_calls_nothing(
     assert response.status_code == status.HTTP_200_OK
     assert fake_pos_manager.update_calls == []
     assert fake_pos_manager.articles == []
-    for mapping in response.json()["store_mapping"].values():
-        assert mapping["status"] == POSStatus.SYNCED
+    for store_article in response.json()["store_mapping"].values():
+        mapping = store_article["pos"]
+        assert mapping["status"] == SyncStatus.SYNCED
 
 
 def test_update_pos_articles_pos_failure(
@@ -102,13 +106,14 @@ def test_update_pos_articles_pos_failure(
     client: TestClient,
 ) -> None:
     # The fake POS is empty: every update fails with an unknown article
-    article = factory.articles.create_one(price=PRICE, status=POSStatus.OUT_OF_SYNC)
+    article = factory.articles.create_one(price=PRICE, status=SyncStatus.OUT_OF_SYNC)
 
     response = client.put(f"/api/articles/{article.id}/pos-articles")
 
     assert response.status_code == status.HTTP_200_OK
-    for mapping in response.json()["store_mapping"].values():
-        assert mapping["status"] == POSStatus.OUT_OF_SYNC
+    for store_article in response.json()["store_mapping"].values():
+        mapping = store_article["pos"]
+        assert mapping["status"] == SyncStatus.OUT_OF_SYNC
         assert mapping["price"] == float(PRICE)
 
 
@@ -124,7 +129,7 @@ def test_update_pos_articles_category_missing_in_the_pos(
         stores=stores,
         tax=factory.taxes.create_one(stores=stores),
         category=factory.categories.create_one(stores=stores[:2]),
-        status=POSStatus.NOT_CREATED,
+        status=SyncStatus.NOT_CREATED,
     )
 
     response = client.put(f"/api/articles/{article.id}/pos-articles")

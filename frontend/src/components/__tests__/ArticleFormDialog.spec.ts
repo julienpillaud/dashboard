@@ -298,7 +298,7 @@ describe('ArticleFormDialog saving', () => {
       data: {
         ...ARTICLE,
         store_mapping: {
-          [STORE.id]: { store_name: 'Cave', price: 14.9, status: 'out_of_sync' },
+          [STORE.id]: { pos: { price: 14.9, status: 'out_of_sync' } },
         },
       },
     })

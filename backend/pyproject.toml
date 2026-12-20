@@ -13,6 +13,7 @@ dependencies = [
     "pyjwt==2.15.1",
     "pymongo==4.20.2",
     "tactill",
+    "wizishop",
 ]
 
 [dependency-groups]
@@ -26,6 +27,7 @@ dev = [
 [tool.uv.sources]
 cleanstack = { git = "https://github.com/julienpillaud/cleanstack.git", tag = "0.31.1" }
 tactill = { git = "https://github.com/julienpillaud/tactill.git", tag = "0.21.0" }
+wizishop = { git = "https://github.com/julienpillaud/wizishop.git", tag = "0.6.0" }
 
 [tool.setuptools.packages.find]
 include = ["app*"]

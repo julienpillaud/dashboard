@@ -46,7 +46,7 @@ async def test_create(context: ContextProtocol, pos_manager: FakePOSManager) -> 
 async def test_update(context: ContextProtocol, pos_manager: FakePOSManager) -> None:
     store = generate_store()
     article, references = build([store])
-    raw = article.store_mapping[str(store.id)].raw
+    raw = article.store_mapping[str(store.id)].pos.raw
     assert raw is not None
     pos_manager.add_articles([raw])
     task = PosTask(store=store, action=PosAction.UPDATE, price=NEW_PRICE)

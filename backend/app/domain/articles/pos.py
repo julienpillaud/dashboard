@@ -34,11 +34,11 @@ async def create_pos_article(
     name: str,
     price: Decimal,
 ) -> POSAPIResult[RawArticle]:
-    manager = await context.get_pos_manager(store)
     category_id = category.store_mapping[str(store.id)].id
     tax_id = tax.store_mapping[str(store.id)].id
 
     try:
+        manager = await context.get_pos_manager(store=store)
         raw_article = await manager.create_article(
             category_id=category_id,
             tax_id=tax_id,
@@ -62,11 +62,11 @@ async def update_pos_article(
     name: str,
     price: Decimal,
 ) -> POSAPIResult[RawArticle]:
-    manager = await context.get_pos_manager(store)
     category_id = category.store_mapping[str(store.id)].id
     tax_id = tax.store_mapping[str(store.id)].id
 
     try:
+        manager = await context.get_pos_manager(store=store)
         raw_article = await manager.update_article(
             article_id=article_id,
             category_id=category_id,
@@ -86,8 +86,8 @@ async def fetch_pos_articles(
     /,
     store: Store,
 ) -> list[RawArticle] | None:
-    manager = await context.get_pos_manager(store)
     try:
+        manager = await context.get_pos_manager(store=store)
         return await manager.get_articles(limit=MAX_ARTICLES)
     except POSError as error:
         logger.warning(f"Failed to fetch articles for store {store.name}: {error}")
@@ -105,14 +105,11 @@ async def fetch_pos_snapshot(
     )
 
     raws_by_store = {}
-    failed_stores = []
     for store, raws in zip(stores, results, strict=True):
-        if raws is None:
-            failed_stores.append(store.slug)
-        else:
+        if raws is not None:
             raws_by_store[str(store.id)] = {raw.id: raw for raw in raws}
 
-    return PosSnapshot(raws_by_store=raws_by_store, failed_stores=failed_stores)
+    return PosSnapshot(raws_by_store=raws_by_store)
 
 
 def get_expected_pos_values(
@@ -126,12 +123,12 @@ def get_expected_pos_values(
     None if the category or the tax is unknown, or has no Tactill id in this
     store: there is nothing to compare with.
     """
-    pos_article = article.store_mapping[store_id]
+    pos_article = article.store_mapping[store_id].pos
     pos_category = category.store_mapping.get(store_id) if category else None
     pos_tax = tax.store_mapping.get(store_id) if tax else None
     if pos_category is None or pos_tax is None:
         logger.warning(
-            f"Cannot check {article.name} in store {pos_article.store_name}:"
+            f"Cannot check {article.name} in store {store_id}:"
             " category or tax unknown in this POS"
         )
         return None
@@ -177,7 +174,7 @@ def describe_pos_differences(
     shown by their name and rate in the app.
     """
     store_id = str(store.id)
-    pos_article = article.store_mapping[store_id]
+    pos_article = article.store_mapping[store_id].pos
     raw = pos_article.raw
     assert raw is not None, "an article with differences always has a raw"
 
@@ -235,7 +232,8 @@ def pull_from_pos(
     category = references.get_category(article.category)
     tax = references.get_tax(article.tax_rate)
     changed = False
-    for store_id, pos_article in article.store_mapping.items():
+    for store_id, store_article in article.store_mapping.items():
+        pos_article = store_article.pos
         # Not in this POS (creation failed, or already deleted): nothing to look for
         if pos_article.raw is None:
             continue
@@ -274,9 +272,9 @@ def find_orphans(
     store_id = str(store.id)
     linked_ids = set()
     for article in articles:
-        pos_article = article.store_mapping.get(store_id)
-        if pos_article is not None and pos_article.raw is not None:
-            linked_ids.add(pos_article.raw.id)
+        store_article = article.store_mapping.get(store_id)
+        if store_article is not None and store_article.pos.raw is not None:
+            linked_ids.add(store_article.pos.raw.id)
 
     # Already listed: keeps its id, so a panel opened on it stays valid
     current_ids = {}
@@ -328,12 +326,12 @@ def plan_pos_tasks(
     """
     tasks = []
     for store, price in store_prices:
-        pos_article = article.store_mapping.get(str(store.id))
+        store_article = article.store_mapping.get(str(store.id))
         # Never sent to the POS of this store: new article
-        if pos_article is None:
+        if store_article is None:
             action = PosAction.CREATE
         else:
-            action = pos_article.required_action(
+            action = store_article.pos.required_action(
                 price=price,
                 has_pos_changes=has_pos_changes,
             )
@@ -384,7 +382,7 @@ async def run_pos_action(
 
         # Already in the POS: update it, found by its POS id
         case PosAction.UPDATE:
-            raw = article.store_mapping[str(task.store.id)].raw
+            raw = article.store_mapping[str(task.store.id)].pos.raw
             assert raw is not None, "an article to update always has a POS id"
 
             return await update_pos_article(

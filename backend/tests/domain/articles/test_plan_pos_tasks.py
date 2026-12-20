@@ -1,7 +1,8 @@
 from decimal import Decimal
 
 from app.domain.articles.entities.articles import Article
-from app.domain.articles.entities.pos import PosAction, POSStatus, PosTask
+from app.domain.articles.entities.pos import PosAction, PosTask
+from app.domain.articles.entities.sync import SyncStatus
 from app.domain.articles.pos import plan_pos_tasks
 from app.domain.articles.references import StorePrice
 from app.domain.stores.entities import Store
@@ -24,8 +25,8 @@ def build_article(stores: list[Store]) -> Article:
     )
 
 
-def set_status(article: Article, store: Store, status: POSStatus) -> None:
-    article.store_mapping[str(store.id)].status = status
+def set_status(article: Article, store: Store, status: SyncStatus) -> None:
+    article.store_mapping[str(store.id)].pos.status = status
 
 
 def same_prices(stores: list[Store]) -> list[StorePrice]:
@@ -48,8 +49,8 @@ def test_nothing_to_do_when_synced_without_changes() -> None:
 def test_one_task_per_store_with_an_issue() -> None:
     stores = [generate_store() for _ in range(3)]
     article = build_article(stores)
-    set_status(article, stores[0], POSStatus.NOT_CREATED)
-    set_status(article, stores[1], POSStatus.OUT_OF_SYNC)
+    set_status(article, stores[0], SyncStatus.NOT_CREATED)
+    set_status(article, stores[1], SyncStatus.OUT_OF_SYNC)
 
     tasks = plan_pos_tasks(
         article=article,

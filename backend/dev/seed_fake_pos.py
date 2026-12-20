@@ -27,10 +27,10 @@ STORE_CODEC_OPTIONS = CodecOptions(uuid_representation=UuidRepresentation.STANDA
 
 
 def get_raw(collection: str, mapping: MongoDocument) -> MongoDocument | None:
-    # Articles keep their raw under "raw" (None if the creation failed),
+    # Articles keep their raw under "pos.raw" (None if the creation failed),
     # categories and taxes keep it directly
     if collection == "articles":
-        return mapping["raw"]
+        return mapping["pos"]["raw"]
     return mapping
 
 

@@ -1,11 +1,14 @@
-"""Prepare the local databases: a copy of the remote one, and the fake POS.
+"""Prepare the local databases: a copy of the remote one and the fake POS.
 
 1. Copy the remote database into the local MongoDB (documents and indexes).
    The remote database is the one described in backend/.env (MONGO_USER,
    MONGO_PASSWORD, MONGO_HOST or LEGACY_URI), whatever the value of MONGO_LOCAL.
    The local database (same name) is replaced.
-2. Remove the Tactill API keys: the local copy can never reach the real POS.
-3. Fill the fake POS of each store from it (see dev.seed_fake_pos).
+2. Run the pending migrations: the copy follows the code, even before the
+   remote database is migrated.
+3. Remove the Tactill API keys and the online shop passwords: the local copy
+   can never reach the real POS or the real online shop.
+4. Fill the fake POS of each store from it (see dev.seed_fake_pos).
 
 Run it again to start over from a clean state (after simulating changes).
 Usage: just db-local (starts the local MongoDB container first)
@@ -13,6 +16,7 @@ Usage: just db-local (starts the local MongoDB container first)
 
 import logging
 
+from bson.binary import UuidRepresentation
 from bson.codec_options import CodecOptions
 from bson.raw_bson import RawBSONDocument
 from pymongo import MongoClient
@@ -20,12 +24,15 @@ from pymongo.database import Database
 
 from app.core.settings import Settings
 from dev.seed_fake_pos import seed_fake_pos
+from migrations import load_migrations, run_migrations
 
 logger = logging.getLogger("dev.db_local")
 
 # Documents are copied as raw BSON: no decoding, so no type is altered
 RAW_CODEC_OPTIONS = CodecOptions(document_class=RawBSONDocument)
 INDEX_META_FIELDS = {"key", "v", "ns"}
+# The migrations read documents as the app does
+MIGRATION_CODEC_OPTIONS = CodecOptions(uuid_representation=UuidRepresentation.STANDARD)
 
 
 def copy_collection(
@@ -52,8 +59,19 @@ def copy_collection(
 
 def remove_pos_api_keys(database: Database[RawBSONDocument]) -> None:
     # The local copy must never reach the real POS
-    result = database["stores"].update_many({}, {"$set": {"pos_api_key": ""}})
+    result = database["stores"].update_many({}, {"$set": {"pos.api_key": ""}})
     logger.info(f"stores: Tactill API key removed from {result.matched_count} stores")
+
+
+def remove_online_shop_passwords(database: Database[RawBSONDocument]) -> None:
+    # The local copy must never reach the real online shop
+    result = database["stores"].update_many(
+        {"online_shop": {"$ne": None}},
+        {"$set": {"online_shop.password": ""}},
+    )
+    logger.info(
+        f"stores: online shop password removed from {result.matched_count} stores"
+    )
 
 
 def main() -> None:
@@ -81,7 +99,15 @@ def main() -> None:
         for name in sorted(source.list_collection_names()):
             if not name.startswith("system."):
                 copy_collection(source, target, name)
+
+        # Before removing the keys: a migration can move them
+        migrated = local_client.get_database(
+            database_name, codec_options=MIGRATION_CODEC_OPTIONS
+        )
+        run_migrations(database=migrated, migrations=load_migrations())
+
         remove_pos_api_keys(target)
+        remove_online_shop_passwords(target)
         seed_fake_pos(local_client, database_name)
 
     logger.info("Done. Use it with MONGO_LOCAL=true and POS_MODE=fake")

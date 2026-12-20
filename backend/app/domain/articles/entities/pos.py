@@ -1,11 +1,10 @@
-"""The article in the POS of each store: its copy, status and the POS results."""
-
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, NamedTuple
 
 from pydantic import BaseModel, Field
 
+from app.domain.articles.entities.sync import SyncStatus
 from app.domain.entities import BaseRawEntity, DecimalType
 from app.domain.stores.entities import Store
 
@@ -20,16 +19,6 @@ class RawArticle(BaseRawEntity):
     reference: str | None
     full_price: float | None
     stock_quantity: int | None
-
-
-class POSStatus(StrEnum):
-    SYNCED = "synced"
-    OUT_OF_SYNC = "out_of_sync"
-    NOT_CREATED = "not_created"
-    # Changed by hand in the POS: it no longer has the values of the app
-    DRIFTED = "drifted"
-    # Deleted by hand in the POS: it no longer has the article
-    DELETED = "deleted"
 
 
 class PosAction(StrEnum):
@@ -65,11 +54,6 @@ class POSResultStatus(StrEnum):
 class POSAPIResult[T](BaseModel):
     status: POSResultStatus
     data: T | None
-
-
-class ArticleSynchronizationResult(BaseModel):
-    updated: int
-    failed_stores: list[str]
 
 
 class PosValues(NamedTuple):
@@ -127,7 +111,6 @@ class PosSnapshot(NamedTuple):
     """The articles of the POS of every store, as just read."""
 
     raws_by_store: dict[str, dict[str, RawArticle]]  # store id, then POS id
-    failed_stores: list[str]  # slugs of the stores whose POS did not answer
 
     def has_answered(self, store_id: str) -> bool:
         """True if the POS of this store answered: its articles are known."""
@@ -149,27 +132,24 @@ class PosSnapshot(NamedTuple):
 class PosArticle(BaseModel):
     """The article in the POS of one store."""
 
-    store_name: str
     # The price wanted by the app (the source of truth), even if the POS failed
     price: Annotated[DecimalType, Field(gt=0, decimal_places=2)]
-    status: POSStatus
+    status: SyncStatus
     # The last copy of the article received from the POS: what the POS has
     raw: RawArticle | None
 
     @classmethod
     def from_result(
         cls,
-        store: Store,
         price: Decimal,
         result: POSAPIResult[RawArticle],
     ) -> PosArticle:
         status = (
-            POSStatus.SYNCED
+            SyncStatus.SYNCED
             if result.status == POSResultStatus.SUCCESS
-            else POSStatus.NOT_CREATED
+            else SyncStatus.NOT_CREATED
         )
         return cls(
-            store_name=store.name,
             price=price,
             status=status,
             raw=result.data,
@@ -181,11 +161,11 @@ class PosArticle(BaseModel):
         match result.status:
             # The POS has the new values
             case POSResultStatus.SUCCESS:
-                self.status = POSStatus.SYNCED
+                self.status = SyncStatus.SYNCED
                 self.raw = result.data
             # The POS still has the old values (raw): to send again
             case POSResultStatus.FAILED:
-                self.status = POSStatus.OUT_OF_SYNC
+                self.status = SyncStatus.OUT_OF_SYNC
 
     def apply_pos_raw(self, raw: RawArticle, expected: PosValues | None) -> bool:
         """Store the raw of the article just received from the POS.
@@ -205,21 +185,21 @@ class PosArticle(BaseModel):
 
     def apply_pos_deletion(self) -> None:
         """The POS no longer has the article: it was deleted there by hand."""
-        self.status = POSStatus.DELETED
+        self.status = SyncStatus.DELETED
         self.raw = None
 
-    def _status_after_raw(self, raw: RawArticle, expected: PosValues) -> POSStatus:
+    def _status_after_raw(self, raw: RawArticle, expected: PosValues) -> SyncStatus:
         match self.status:
             # Up to date or drifted: the raw tells if the POS still has the
             # values of the app (a drift can be undone by hand in the POS)
-            case POSStatus.SYNCED | POSStatus.DRIFTED:
+            case SyncStatus.SYNCED | SyncStatus.DRIFTED:
                 if expected.matches(raw):
-                    return POSStatus.SYNCED
-                return POSStatus.DRIFTED
+                    return SyncStatus.SYNCED
+                return SyncStatus.DRIFTED
 
             # A known issue (creation or last update failed): left as it is,
             # fixing it sends the values of the app, which fixes a drift too
-            case POSStatus.NOT_CREATED | POSStatus.OUT_OF_SYNC | POSStatus.DELETED:
+            case SyncStatus.NOT_CREATED | SyncStatus.OUT_OF_SYNC | SyncStatus.DELETED:
                 return self.status
 
     def required_action(self, price: Decimal, has_pos_changes: bool) -> PosAction:
@@ -233,24 +213,24 @@ class PosArticle(BaseModel):
             # The article does not exist in the POS: its creation failed, or
             # it was deleted there by hand. Create it, whatever changed (the
             # creation sends every field)
-            case POSStatus.NOT_CREATED | POSStatus.DELETED:
+            case SyncStatus.NOT_CREATED | SyncStatus.DELETED:
                 return PosAction.CREATE
 
             # The article exists, but the POS has old values: the last update
             # failed. Send it again, even if nothing changed since
-            case POSStatus.OUT_OF_SYNC:
+            case SyncStatus.OUT_OF_SYNC:
                 return PosAction.UPDATE
 
             # The POS is up to date, but the app changed a field it holds
             # (name, category, tax or price): send the new values
-            case POSStatus.SYNCED if has_pos_changes or price != self.price:
+            case SyncStatus.SYNCED if has_pos_changes or price != self.price:
                 return PosAction.UPDATE
 
             # The POS is up to date and nothing it holds changed: nothing to do
             # (e.g. only the distributor or the details changed)
-            case POSStatus.SYNCED:
+            case SyncStatus.SYNCED:
                 return PosAction.NONE
 
             # Changed by hand in the POS: send the values of the app again
-            case POSStatus.DRIFTED:
+            case SyncStatus.DRIFTED:
                 return PosAction.UPDATE

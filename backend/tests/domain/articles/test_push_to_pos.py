@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from app.domain.articles.entities.articles import Article
-from app.domain.articles.entities.pos import POSStatus
+from app.domain.articles.entities.sync import SyncStatus
 from app.domain.articles.pos import push_to_pos
 from app.domain.articles.references import ArticleReferences, StorePrice
 from app.domain.context import ContextProtocol
@@ -32,8 +32,8 @@ def same_prices(stores: list[Store]) -> list[StorePrice]:
     return [StorePrice(store=store, price=PRICE) for store in stores]
 
 
-def statuses(article: Article, stores: list[Store]) -> list[POSStatus]:
-    return [article.store_mapping[str(store.id)].status for store in stores]
+def statuses(article: Article, stores: list[Store]) -> list[SyncStatus]:
+    return [article.store_mapping[str(store.id)].pos.status for store in stores]
 
 
 async def test_fixes_every_store(
@@ -42,12 +42,12 @@ async def test_fixes_every_store(
 ) -> None:
     stores = [generate_store() for _ in range(3)]
     article, references = build(stores)
-    out_of_sync_raw = article.store_mapping[str(stores[1].id)].raw
+    out_of_sync_raw = article.store_mapping[str(stores[1].id)].pos.raw
     assert out_of_sync_raw is not None
     pos_manager.add_articles([out_of_sync_raw])
-    article.store_mapping[str(stores[0].id)].status = POSStatus.NOT_CREATED
-    article.store_mapping[str(stores[0].id)].raw = None
-    article.store_mapping[str(stores[1].id)].status = POSStatus.OUT_OF_SYNC
+    article.store_mapping[str(stores[0].id)].pos.status = SyncStatus.NOT_CREATED
+    article.store_mapping[str(stores[0].id)].pos.raw = None
+    article.store_mapping[str(stores[1].id)].pos.status = SyncStatus.OUT_OF_SYNC
 
     await push_to_pos(
         context,
@@ -57,7 +57,7 @@ async def test_fixes_every_store(
         has_pos_changes=False,
     )
 
-    assert statuses(article, stores) == [POSStatus.SYNCED] * len(stores)
+    assert statuses(article, stores) == [SyncStatus.SYNCED] * len(stores)
     # Created in the first store, updated in the second, nothing in the third
     assert pos_manager.update_calls == [out_of_sync_raw.id]
     assert len(pos_manager.articles) == len(stores) - 1
@@ -78,7 +78,7 @@ async def test_nothing_to_do(
         has_pos_changes=False,
     )
 
-    assert statuses(article, stores) == [POSStatus.SYNCED] * len(stores)
+    assert statuses(article, stores) == [SyncStatus.SYNCED] * len(stores)
     assert pos_manager.update_calls == []
     assert pos_manager.articles == []
 

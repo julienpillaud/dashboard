@@ -7,6 +7,7 @@ from typing import Annotated
 from cleanstack import BaseEntity, EntityId
 from pydantic import BaseModel, Field, PositiveFloat, PositiveInt
 
+from app.domain.articles.entities.online import OnlineArticle
 from app.domain.articles.entities.pos import (
     PosAction,
     POSAPIResult,
@@ -18,6 +19,11 @@ from app.domain.entities import DateTime, DecimalType
 
 # Most articles the app handles: read in one go from the POS and the database
 MAX_ARTICLES = 3000
+
+
+class ArticleStatus(StrEnum):
+    VISIBLE = "visible"
+    HIDDEN = "hidden"
 
 
 class ArticleColor(StrEnum):
@@ -72,6 +78,11 @@ class ArticleDetails(BaseModel):
     deposit: ArticleDeposit | None
 
 
+class StoreArticle(BaseModel):
+    pos: PosArticle
+    online_shop: OnlineArticle | None = None
+
+
 class Article(BaseEntity):
     name: str
     category: str
@@ -79,7 +90,8 @@ class Article(BaseEntity):
     tax_rate: float
     distributor: str | None
     details: ArticleDetails
-    store_mapping: dict[str, PosArticle] = Field(default_factory=dict)
+    status: ArticleStatus
+    store_mapping: dict[str, StoreArticle] = Field(default_factory=dict)
     created_at: DateTime
     updated_at: DateTime
 
@@ -107,15 +119,19 @@ class Article(BaseEntity):
         match task.action:
             # Creation: SYNCED with the POS article, or still NOT_CREATED
             case PosAction.CREATE:
-                self.store_mapping[store_id] = PosArticle.from_result(
-                    store=task.store,
+                pos_article = PosArticle.from_result(
                     price=task.price,
                     result=result,
                 )
+                # Created again (failed or deleted before): the rest of the store kept
+                if store_id in self.store_mapping:
+                    self.store_mapping[store_id].pos = pos_article
+                else:
+                    self.store_mapping[store_id] = StoreArticle(pos=pos_article)
 
             # Update: SYNCED, or OUT_OF_SYNC (new price kept, the POS has the old one)
             case PosAction.UPDATE:
-                self.store_mapping[store_id].apply_update(
+                self.store_mapping[store_id].pos.apply_update(
                     price=task.price,
                     result=result,
                 )

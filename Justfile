@@ -15,6 +15,11 @@ dev-down:
 db-local: dev
     uv run python -m dev.db_local
 
+# Bring the database up to date: local by default, --prod for production, --dry-run to list
+[working-directory('backend')]
+migrate *options="":
+    uv run python -m migrations {{ options }}
+
 # Create one case of each POS anomaly in the local data (after db-local)
 [working-directory('backend')]
 anomalies:

@@ -102,7 +102,7 @@ def get_current_store_prices(article: Article, stores: list[Store]) -> list[Stor
     """Pair each store with the price stored in the article."""
     store_prices = []
     for store in stores:
-        price = article.store_mapping[str(store.id)].price
+        price = article.store_mapping[str(store.id)].pos.price
         store_prices.append(StorePrice(store=store, price=price))
 
     return store_prices

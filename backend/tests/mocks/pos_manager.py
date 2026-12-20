@@ -19,9 +19,12 @@ class FakePOSManager(POSManagerProtocol):
         self.update_calls: list[str] = []
         # True to simulate a POS that does not answer when its articles are read
         self.unavailable = False
+        # True to simulate a POS that cannot be connected to (see MockContext)
+        self.unreachable = False
 
     def reset(self) -> None:
         self.unavailable = False
+        self.unreachable = False
         self.articles.clear()
         self.update_calls.clear()
         self.categories.clear()

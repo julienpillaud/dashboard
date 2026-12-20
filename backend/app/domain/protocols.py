@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from decimal import Decimal
 from typing import Protocol
 
+from app.domain.articles.entities.online import RawOnlineArticle
 from app.domain.articles.entities.pos import RawArticle
 from app.domain.categories.entities import RawCategory
 from app.domain.taxes.entities import RawTax
@@ -60,6 +61,28 @@ class POSManagerProtocol(Protocol):
     ) -> RawArticle: ...
 
     async def delete_article(self, article_id: str) -> None: ...
+
+
+class OnlineShopError(Exception):
+    pass
+
+
+class OnlineShopRejectedError(OnlineShopError):
+    pass
+
+
+class OnlineShopUnavailableError(OnlineShopError):
+    pass
+
+
+class OnlineShopUnexpectedResponseError(OnlineShopError):
+    pass
+
+
+class OnlineShopManagerProtocol(Protocol):
+    async def get_articles(self) -> list[RawOnlineArticle]: ...
+
+    async def update_stock(self, sku: str, stock: int) -> None: ...
 
 
 class PDFConverterProtocol(Protocol):

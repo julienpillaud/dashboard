@@ -7,7 +7,7 @@ from app.domain.labels.repository import LabelBatchRepositoryProtocol
 from app.domain.origins.repository import OriginRepositoryProtocol
 from app.domain.orphans.repository import OrphanRepositoryProtocol
 from app.domain.pricing.repository import PricingRuleRepositoryProtocol
-from app.domain.protocols import POSManagerProtocol
+from app.domain.protocols import OnlineShopManagerProtocol, POSManagerProtocol
 from app.domain.refresh_tokens.repository import RefreshTokenRepositoryProtocol
 from app.domain.stores.entities import Store
 from app.domain.stores.repository import StoreRepositoryProtocol
@@ -50,3 +50,8 @@ class ContextProtocol(Protocol):
     def label_batch_repository(self) -> LabelBatchRepositoryProtocol: ...
 
     async def get_pos_manager(self, store: Store) -> POSManagerProtocol: ...
+
+    async def get_online_shop_manager(
+        self,
+        store: Store,
+    ) -> OnlineShopManagerProtocol: ...

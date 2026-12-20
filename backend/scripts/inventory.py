@@ -55,6 +55,7 @@ async def get_context(settings: Settings) -> Context:
     return Context(
         uow=uow,
         tactill_factory=TactillClientFactory(http_client=http_client),
+        http_client=http_client,
     )
 
 
