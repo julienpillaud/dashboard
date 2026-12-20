@@ -1,3 +1,5 @@
+set dotenv-path := "backend/.env"
+
 default:
     just --list
 
@@ -14,6 +16,9 @@ dev-down:
 [working-directory('backend')]
 db-local: dev
     uv run python -m dev.db_local
+
+backup:
+    docker exec mongodb mongodump --uri "mongodb+srv://$MONGO_USER:$MONGO_PASSWORD@$MONGO_HOST" --db "$MONGO_DATABASE" --archive --gzip > ~/Developer/dashboard-$(date +%F).archive.gz
 
 # Bring the database up to date: local by default, --prod for production, --dry-run to list
 [working-directory('backend')]
