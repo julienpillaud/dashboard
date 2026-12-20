@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.19.0](https://github.com/julienpillaud/dashboard/compare/0.18.0...0.19.0) (2026-12-20)
+
+
+### Features
+
+* wizishop stock sync ([#47](https://github.com/julienpillaud/dashboard/issues/47)) ([5e607b6](https://github.com/julienpillaud/dashboard/commit/5e607b6030a5490b8d9c27f141887bccdc76368c))
+
+
+### Bug Fixes
+
+* apply log config on fastapi cloud ([#49](https://github.com/julienpillaud/dashboard/issues/49)) ([ca3bcff](https://github.com/julienpillaud/dashboard/commit/ca3bcff3bb96cdde1527be7e78c2a9c1fcbfea65))
+* select the first store when stores are already loaded ([#50](https://github.com/julienpillaud/dashboard/issues/50)) ([3674790](https://github.com/julienpillaud/dashboard/commit/36747909761f0c428b95cc497fb7c030e5cc4d45))
+
 ## [0.18.0](https://github.com/julienpillaud/dashboard/compare/0.17.0...0.18.0) (2026-12-19)
 
 
