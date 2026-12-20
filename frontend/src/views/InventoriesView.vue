@@ -100,16 +100,22 @@ const printInventory = (inventory: Inventory) => {
 }
 // =============================================================================
 // Lifecycle
-watch(stores, (value) => {
-  if (!storeId.value && value.length > 0) {
-    storeId.value = value[0]?.id
-  }
-})
-
+// Before the stores watch: it must see the store selected below
 watch(storeId, () => {
   error.value = ''
   fetchInventories()
 })
+
+// Immediate: the stores are kept for the whole app and may already be loaded
+watch(
+  stores,
+  (value) => {
+    if (!storeId.value && value.length > 0) {
+      storeId.value = value[0]?.id
+    }
+  },
+  { immediate: true },
+)
 // =============================================================================
 </script>
 

@@ -116,11 +116,16 @@ watch(tab, (value) => {
   if (value === 'print') fetchBatches()
 })
 
-watch(stores, (value) => {
-  if (!storeId.value && value.length > 0) {
-    storeId.value = value[0]?.id
-  }
-})
+// Immediate: the stores are kept for the whole app and may already be loaded
+watch(
+  stores,
+  (value) => {
+    if (!storeId.value && value.length > 0) {
+      storeId.value = value[0]?.id
+    }
+  },
+  { immediate: true },
+)
 // =============================================================================
 </script>
 
