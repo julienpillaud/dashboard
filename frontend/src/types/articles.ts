@@ -29,7 +29,7 @@ export interface ArticleDetails {
   deposit: ArticleDeposit | null
 }
 
-export type PosStatus = 'synced' | 'out_of_sync' | 'not_created' | 'drifted' | 'deleted'
+export type SyncStatus = 'synced' | 'out_of_sync' | 'not_created' | 'drifted' | 'deleted'
 
 // A field changed by hand in the POS, with both values as text (null: empty in the
 // POS, or a category or tax unknown to the app)
@@ -48,9 +48,12 @@ export interface StorePosDifferences {
 }
 
 export interface PosArticle {
-  store_name: string
   price: number
-  status: PosStatus
+  status: SyncStatus
+}
+
+export interface StoreArticle {
+  pos: PosArticle
 }
 
 export interface Article {
@@ -61,6 +64,6 @@ export interface Article {
   tax_rate: number
   distributor: string | null
   details: ArticleDetails
-  store_mapping: Record<string, PosArticle>
+  store_mapping: Record<string, StoreArticle>
   created_at: string
 }

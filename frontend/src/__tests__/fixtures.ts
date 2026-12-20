@@ -59,7 +59,7 @@ export const ARTICLE: Article = {
     deposit: { unit: 0.2, crate: 3, packaging: 6 },
   },
   store_mapping: {
-    [STORE.id]: { store_name: 'Cave', price: 14.9, status: 'synced' },
+    [STORE.id]: { pos: { price: 14.9, status: 'synced' } },
   },
   created_at: '2026-12-01T10:00:00Z',
 }

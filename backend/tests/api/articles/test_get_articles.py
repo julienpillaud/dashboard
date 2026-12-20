@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from pymongo.synchronous.database import Database
 
 from app.domain.articles.entities.articles import Article
-from app.domain.articles.entities.pos import POSStatus
+from app.domain.articles.entities.sync import SyncStatus
 from tests.factories.factory import Factory
 
 
@@ -17,7 +17,7 @@ def create_articles(
     tax = factory.taxes.create_one(stores=stores)
     category = factory.categories.create_one(stores=stores)
 
-    def create(pos_status: POSStatus = POSStatus.SYNCED) -> Article:
+    def create(pos_status: SyncStatus = SyncStatus.SYNCED) -> Article:
         return factory.articles.create_one(
             stores=stores, tax=tax, category=category, status=pos_status
         )
@@ -26,13 +26,13 @@ def create_articles(
     partly_out_of_sync = create()
     database["articles"].update_one(
         {"_id": partly_out_of_sync.id},
-        {"$set": {f"store_mapping.{stores[0].id}.status": POSStatus.OUT_OF_SYNC}},
+        {"$set": {f"store_mapping.{stores[0].id}.pos.status": SyncStatus.OUT_OF_SYNC}},
     )
 
     return {
         "synced": create(),
-        "not_created": create(POSStatus.NOT_CREATED),
-        "out_of_sync": create(POSStatus.OUT_OF_SYNC),
+        "not_created": create(SyncStatus.NOT_CREATED),
+        "out_of_sync": create(SyncStatus.OUT_OF_SYNC),
         "partly_out_of_sync": partly_out_of_sync,
     }
 

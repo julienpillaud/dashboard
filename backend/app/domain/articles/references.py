@@ -23,6 +23,12 @@ class References(NamedTuple):
     taxes: list[Tax]
     stores: list[Store]
 
+    def get_store_name(self, store_id: str) -> str:
+        for store in self.stores:
+            if str(store.id) == store_id:
+                return store.name
+        return store_id
+
     def get_category(self, name: str) -> Category | None:
         for category in self.categories:
             if category.name == name:
@@ -102,7 +108,7 @@ def get_current_store_prices(article: Article, stores: list[Store]) -> list[Stor
     """Pair each store with the price stored in the article."""
     store_prices = []
     for store in stores:
-        price = article.store_mapping[str(store.id)].price
+        price = article.store_mapping[str(store.id)].pos.price
         store_prices.append(StorePrice(store=store, price=price))
 
     return store_prices

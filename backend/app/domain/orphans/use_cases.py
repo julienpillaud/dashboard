@@ -23,8 +23,8 @@ async def delete_orphan(
     if not store:
         raise NotFoundError(f"Store '{orphan.store_id}' not found")
 
-    manager = await context.get_pos_manager(store)
     try:
+        manager = await context.get_pos_manager(store=store)
         await manager.delete_article(article_id=orphan.pos_id)
     except POSError as error:
         raise ServiceUnavailableError(

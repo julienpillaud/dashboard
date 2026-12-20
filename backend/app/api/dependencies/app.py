@@ -49,9 +49,16 @@ def get_context_provider(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ContextProviderProtocol:
     tactill_factory = request.app.state.tactill_factory
+    http_client = request.app.state.http_client
     if settings.pos_mode == PosMode.FAKE:
-        return FakeContextProvider(tactill_factory=tactill_factory)
-    return ContextProvider(tactill_factory=tactill_factory)
+        return FakeContextProvider(
+            tactill_factory=tactill_factory,
+            http_client=http_client,
+        )
+    return ContextProvider(
+        tactill_factory=tactill_factory,
+        http_client=http_client,
+    )
 
 
 class DomainProvider:

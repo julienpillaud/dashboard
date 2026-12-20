@@ -111,7 +111,7 @@ watch(
     differencesByStore.value = {}
     if (!article) return
     const hasDifferences = Object.values(article.store_mapping).some(
-      (pos) => pos.status === 'drifted' || pos.status === 'out_of_sync',
+      ({ pos }) => pos.status === 'drifted' || pos.status === 'out_of_sync',
     )
     if (hasDifferences) fetchDifferences(article)
   },
@@ -125,7 +125,7 @@ const issues = computed(() => {
 
   const result = []
   for (const store of props.stores) {
-    const posArticle = article.store_mapping[store.id]
+    const posArticle = article.store_mapping[store.id]?.pos
     const display = getPosStatusDisplay(posArticle?.status)
     // No display: the store is synced
     if (posArticle && display) {
@@ -157,9 +157,10 @@ const fixArticle = async () => {
   fixing.value = true
   try {
     const fixedArticle: Article = (await api.put(`/articles/${article.id}/pos-articles`)).data
-    const failedStores = Object.values(fixedArticle.store_mapping).filter(
-      (pos) => pos.status !== 'synced',
-    )
+    const failedStores = props.stores.filter((store) => {
+      const storeArticle = fixedArticle.store_mapping[store.id]
+      return storeArticle !== undefined && storeArticle.pos.status !== 'synced'
+    })
     if (failedStores.length === 0) {
       toast.add({
         severity: 'success',
@@ -168,11 +169,11 @@ const fixArticle = async () => {
         life: 5000,
       })
     }
-    for (const pos of failedStores) {
+    for (const store of failedStores) {
       toast.add({
         severity: 'warn',
         summary: 'Échec Tactill',
-        detail: pos.store_name,
+        detail: store.name,
       })
     }
     emit('fixed')

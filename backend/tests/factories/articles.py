@@ -13,11 +13,14 @@ from app.domain.articles.entities.articles import (
     ArticleDeposit,
     ArticleDetails,
     ArticleOrigin,
+    ArticleStatus,
     ArticleTaste,
     ArticleVolume,
+    StoreArticle,
     VolumeUnit,
 )
-from app.domain.articles.entities.pos import PosArticle, POSStatus, RawArticle
+from app.domain.articles.entities.pos import PosArticle, RawArticle
+from app.domain.articles.entities.sync import SyncStatus
 from app.domain.categories.entities import Category
 from app.domain.stores.entities import Store
 from app.domain.taxes.entities import Tax
@@ -140,7 +143,7 @@ def generate_pos_article(
     category: Category,
     **kwargs: Any,  # noqa: ANN401
 ) -> PosArticle:
-    status = kwargs.get("status", POSStatus.SYNCED)
+    status = kwargs.get("status", SyncStatus.SYNCED)
     price = kwargs.get(
         "price",
         faker.pydecimal(right_digits=2, positive=True, max_value=200),
@@ -148,7 +151,7 @@ def generate_pos_article(
 
     # A POS article that was not created, or was deleted in the POS, has no raw
     raw = None
-    if status not in (POSStatus.NOT_CREATED, POSStatus.DELETED):
+    if status not in (SyncStatus.NOT_CREATED, SyncStatus.DELETED):
         # As the POS returns it after a creation: the values of the app
         raw_fields = {"name": name, "full_price": float(price)}
         pos_category = category.store_mapping.get(str(store.id))
@@ -159,7 +162,7 @@ def generate_pos_article(
             raw_fields["taxes"] = [pos_tax.id]
         raw = generate_raw_article(**(kwargs | raw_fields))
 
-    return PosArticle(store_name=store.name, price=price, status=status, raw=raw)
+    return PosArticle(price=price, status=status, raw=raw)
 
 
 def generate_article(
@@ -173,12 +176,16 @@ def generate_article(
 
     store_mapping = {}
     for store in stores:
-        store_mapping[str(store.id)] = generate_pos_article(
+        pos_article = generate_pos_article(
             store=store,
             name=name,
             tax=tax,
             category=category,
             **kwargs,
+        )
+        store_mapping[str(store.id)] = StoreArticle(
+            pos=pos_article,
+            online_shop=kwargs.get("online_shop"),
         )
 
     return Article(
@@ -195,6 +202,7 @@ def generate_article(
             faker.company() if faker.boolean() else None,
         ),
         details=generate_article_details(**kwargs),
+        status=kwargs.get("article_status", random.choice(list(ArticleStatus))),
         store_mapping=store_mapping,
         created_at=kwargs.get("created_at", faker.date_time()),
         updated_at=kwargs.get("updated_at", faker.date_time()),

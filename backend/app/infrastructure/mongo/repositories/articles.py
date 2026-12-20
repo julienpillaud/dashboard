@@ -20,7 +20,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.domain.articles.entities.articles import Article
-from app.domain.articles.entities.pos import POSStatus
+from app.domain.articles.entities.sync import SyncStatus
 from app.domain.articles.repository import ArticleRepositoryProtocol
 
 ACCENT_VARIANTS = {
@@ -43,7 +43,7 @@ POS_STATUS_ANOMALY_EXPRESSION = {
         "$map": {
             "input": {"$objectToArray": "$store_mapping"},
             "as": "store",
-            "in": {"$ne": ["$$store.v.status", POSStatus.SYNCED.value]},
+            "in": {"$ne": ["$$store.v.pos.status", SyncStatus.SYNCED.value]},
         }
     }
 }

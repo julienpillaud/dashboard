@@ -66,7 +66,7 @@ const articleToForm = (article: Article): ArticleForm => ({
   tax_rate: article.tax_rate,
   distributor: article.distributor,
   prices: Object.fromEntries(
-    Object.entries(article.store_mapping).map(([storeId, pos]) => [storeId, pos.price]),
+    Object.entries(article.store_mapping).map(([storeId, { pos }]) => [storeId, pos.price]),
   ),
   details: {
     ...article.details,
@@ -261,12 +261,13 @@ const submitArticle = async () => {
       detail: form.value.name,
       life: 5000,
     })
-    for (const pos of Object.values(savedArticle.store_mapping)) {
-      if (pos.status === 'synced') continue
+    for (const store of stores.value) {
+      const storeArticle = savedArticle.store_mapping[store.id]
+      if (storeArticle === undefined || storeArticle.pos.status === 'synced') continue
       toast.add({
         severity: 'warn',
         summary: 'Échec Tactill',
-        detail: pos.store_name,
+        detail: store.name,
       })
     }
     emit('saved')

@@ -15,7 +15,6 @@ from app.domain.articles.entities.articles import (
     ArticleTaste,
 )
 from app.domain.articles.entities.pos import (
-    ArticleSynchronizationResult,
     StorePosDifferences,
 )
 from app.domain.articles.use_cases import (
@@ -99,8 +98,10 @@ async def get_pos_differences_endpoint(
     return await domain.run(get_pos_differences, article_id=article_id)
 
 
-@router.post("/synchronize", summary="Synchronize articles")
-async def synchronize_stocks_endpoint(
-    domain: QueryDomain,
-) -> ArticleSynchronizationResult:
-    return await domain.run(synchronize_articles)
+@router.post(
+    "/synchronize",
+    summary="Synchronize articles",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def synchronize_stocks_endpoint(domain: QueryDomain) -> None:
+    await domain.run(synchronize_articles)

@@ -43,7 +43,7 @@ class Local(NamedTuple):
 
 def change_in_pos(store: Store, article: MongoDocument, changes: MongoDocument) -> None:
     # As if changed by hand in the POS of this store
-    pos_id = article["store_mapping"][store.id]["raw"]["id"]
+    pos_id = article["store_mapping"][store.id]["pos"]["raw"]["id"]
     store.pos["articles"].update_one({"id": pos_id}, {"$set": changes})
 
 
@@ -54,14 +54,14 @@ def change_in_app(
     changes: MongoDocument,
 ) -> None:
     # As if left so by a POS call that failed
-    store_changes = {f"store_mapping.{store.id}.{k}": v for k, v in changes.items()}
+    store_changes = {f"store_mapping.{store.id}.pos.{k}": v for k, v in changes.items()}
     local.database["articles"].update_one(
         {"_id": article["_id"]}, {"$set": store_changes}
     )
 
 
 def pos_price(store: Store, article: MongoDocument) -> float:
-    return float(article["store_mapping"][store.id]["raw"]["full_price"])
+    return float(article["store_mapping"][store.id]["pos"]["raw"]["full_price"])
 
 
 def random_other_pos_id(
@@ -82,7 +82,7 @@ def random_other_pos_id(
 def drifted(local: Local, article: MongoDocument) -> str:
     # Every field compared, in one store, and a category unknown to the app in another
     store = local.stores["pessac"]
-    raw = article["store_mapping"][store.id]["raw"]
+    raw = article["store_mapping"][store.id]["pos"]["raw"]
     changes = {
         "name": f"{article['name']} (caisse)",
         "full_price": pos_price(store, article) + 1,
@@ -113,7 +113,7 @@ def orphan(local: Local, article: MongoDocument) -> str:
     # linked to it (the article itself is left as it is). It keeps the category of
     # the article, a category of the app: it is listed
     store = local.stores["pessac"]
-    pos_id = article["store_mapping"][store.id]["raw"]["id"]
+    pos_id = article["store_mapping"][store.id]["pos"]["raw"]["id"]
     raw = store.pos["articles"].find_one({"id": pos_id}, projection={"_id": False})
     assert raw is not None
     store.pos["articles"].insert_one(raw | {"id": str(ObjectId())})
@@ -122,7 +122,7 @@ def orphan(local: Local, article: MongoDocument) -> str:
 
 def not_created(local: Local, article: MongoDocument) -> str:
     store = local.stores["sainte-eulalie"]
-    pos_id = article["store_mapping"][store.id]["raw"]["id"]
+    pos_id = article["store_mapping"][store.id]["pos"]["raw"]["id"]
     store.pos["articles"].delete_one({"id": pos_id})
     change_in_app(local, store, article, {"status": "not_created", "raw": None})
     return f"absent de la caisse de {store.name}"
@@ -131,7 +131,7 @@ def not_created(local: Local, article: MongoDocument) -> str:
 def out_of_sync(local: Local, article: MongoDocument) -> str:
     # The new price was kept by the app, the POS still has the old one
     store = local.stores["angouleme"]
-    new_price = round(article["store_mapping"][store.id]["price"] + 1, 2)
+    new_price = round(article["store_mapping"][store.id]["pos"]["price"] + 1, 2)
     change_in_app(local, store, article, {"status": "out_of_sync", "price": new_price})
     return f"échec de mise à jour dans la caisse de {store.name}"
 
@@ -148,8 +148,11 @@ CASES: list[Callable[[Local, MongoDocument], str]] = [
 def is_usable(local: Local, article: MongoDocument) -> bool:
     """True if the article is synced in every store, and still in each POS."""
     for store in local.stores.values():
-        pos_article = article["store_mapping"].get(store.id)
-        if pos_article is None or pos_article["status"] != "synced":
+        store_article = article["store_mapping"].get(store.id)
+        if store_article is None:
+            return False
+        pos_article = store_article["pos"]
+        if pos_article["status"] != "synced":
             return False
 
         raw = store.pos["articles"].find_one({"id": pos_article["raw"]["id"]})

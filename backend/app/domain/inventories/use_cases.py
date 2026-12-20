@@ -5,7 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from cleanstack import EntityId, Pagination
 
 from app.domain.articles.entities.articles import ArticleDeposit
-from app.domain.articles.use_cases import synchronize_articles
+from app.domain.articles.pos import fetch_pos_articles
 from app.domain.context import ContextProtocol
 from app.domain.entities import DecimalType
 from app.domain.exceptions import NotFoundError, ServiceUnavailableError
@@ -52,11 +52,14 @@ async def create_inventory(
     if not store:
         raise NotFoundError("Store not found")
 
-    synchronization = await synchronize_articles(context)
-    if store.slug in synchronization.failed_stores:
-        raise ServiceUnavailableError(
-            f"Failed to synchronize articles for store {store.name}"
-        )
+    # The stocks are read from the POS right now, not from the last synchronization
+    raws = await fetch_pos_articles(context, store=store)
+    if raws is None:
+        raise ServiceUnavailableError(f"Failed to read the POS of store {store.name}")
+
+    raws_by_id = {}
+    for raw in raws:
+        raws_by_id[raw.id] = raw
 
     articles = await context.article_repository.get_all(
         pagination=Pagination(size=3000),
@@ -65,22 +68,22 @@ async def create_inventory(
     records = []
     report = Report()
     for article in articles.items:
-        pos_article = article.store_mapping[str(store.id)]
-        if (
-            not pos_article.raw
-            or pos_article.raw.stock_quantity is None
-            or pos_article.raw.stock_quantity <= 0
-        ):
+        linked_raw = article.store_mapping[str(store.id)].pos.raw
+        if linked_raw is None:
+            continue
+
+        raw = raws_by_id.get(linked_raw.id)
+        if raw is None or raw.stock_quantity is None or raw.stock_quantity <= 0:
             continue
 
         inventory_amount = get_inventory_value(
             total_cost=article.total_cost,
-            stock_quantity=pos_article.raw.stock_quantity,
+            stock_quantity=raw.stock_quantity,
         )
         deposit_amount = (
             get_deposit_value(
                 deposit=article.details.deposit,
-                stock_quantity=pos_article.raw.stock_quantity,
+                stock_quantity=raw.stock_quantity,
             )
             if article.details.deposit
             else Decimal(0)
@@ -94,11 +97,11 @@ async def create_inventory(
 
         record = InventoryRecord(
             article_id=article.id,
-            pos_article_id=pos_article.raw.id,
-            name=pos_article.raw.name,
+            pos_article_id=raw.id,
+            name=raw.name,
             category=article.category,
             tax_rate=article.tax_rate,
-            stock_quantity=pos_article.raw.stock_quantity,
+            stock_quantity=raw.stock_quantity,
             total_cost=article.total_cost,
             deposit=article.details.deposit,
             amounts=InventoryAmounts(

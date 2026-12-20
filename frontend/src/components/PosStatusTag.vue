@@ -2,11 +2,11 @@
 import Tag from 'openvue/tag'
 import { computed } from 'vue'
 
-import type { PosStatus } from '@/types/articles'
+import type { SyncStatus } from '@/types/articles'
 import { getPosStatusDisplay, type PosStatusKind } from '@/utils/posStatus'
 
 // Status of an article in one store: nothing when it is synced
-const props = defineProps<{ status: PosStatus | undefined }>()
+const props = defineProps<{ status: SyncStatus | undefined }>()
 
 const display = computed(() => getPosStatusDisplay(props.status))
 

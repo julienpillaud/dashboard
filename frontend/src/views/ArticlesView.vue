@@ -25,7 +25,7 @@ import { PAGE_SIZE_OPTIONS, useArticlesSearch } from '@/composables/useArticlesS
 import { useOrphans } from '@/composables/useOrphans'
 import { useStores } from '@/composables/useStores'
 import api from '@/services/api'
-import type { Article, PosStatus } from '@/types/articles'
+import type { Article, SyncStatus } from '@/types/articles'
 import type { OrphanArticle } from '@/types/orphans'
 import { formatNumber, formatPercent, formatCurrency, formatVolume } from '@/utils/format'
 import {
@@ -124,22 +124,12 @@ const onOrphanDeleted = () => {
 const synchronize = async () => {
   synchronizing.value = true
   try {
-    const result = (await api.post('/articles/synchronize')).data
+    await api.post('/articles/synchronize')
     toast.add({
       severity: 'success',
       summary: 'Synchronisation terminée',
-      detail: `${result.updated} article(s) mis à jour`,
       life: 5000,
     })
-    // The API gives the slugs of the stores whose POS did not answer
-    for (const slug of result.failed_stores) {
-      const store = stores.value.find((value) => value.slug === slug)
-      toast.add({
-        severity: 'warn',
-        summary: 'Caisse injoignable',
-        detail: store?.name ?? slug,
-      })
-    }
     fetchArticles()
     fetchAnomalies()
     fetchOrphans()
@@ -157,15 +147,16 @@ const synchronize = async () => {
 }
 
 const mappingToRows = (parent: Article) =>
-  Object.entries(parent.store_mapping ?? {}).map(([key, article]) => {
+  Object.entries(parent.store_mapping ?? {}).map(([key, { pos }]) => {
     const input = {
-      price: article.price,
+      price: pos.price,
       totalCost: parent.total_cost != null ? parent.total_cost : null,
       taxRate: parent.tax_rate != null ? parent.tax_rate : null,
     }
     return {
       key,
-      ...article,
+      store_name: stores.value.find((store) => store.id === key)?.name,
+      ...pos,
       marginAmount: getMarginAmount(input),
       marginRate: getMarginRate(input),
     }
@@ -173,9 +164,9 @@ const mappingToRows = (parent: Article) =>
 
 // The issues of an article, in the order of the stores: each one once, even in several stores
 const getAnomalyStatuses = (article: Article) => {
-  const result: PosStatus[] = []
+  const result: SyncStatus[] = []
   for (const store of stores.value) {
-    const status = article.store_mapping[store.id]?.status
+    const status = article.store_mapping[store.id]?.pos.status
     if (status && status !== 'synced' && !result.includes(status)) result.push(status)
   }
   return result
@@ -523,6 +514,6 @@ watch(anomalies, (value) => {
     />
 
     <!-- Blocks every interaction: a change made meanwhile could be overwritten -->
-    <AppOverlay v-if="synchronizing" message="Synchronisation avec les caisses…" />
+    <AppOverlay v-if="synchronizing" message="Synchronisation en cours…" />
   </div>
 </template>

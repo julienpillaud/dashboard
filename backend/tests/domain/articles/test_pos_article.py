@@ -6,10 +6,10 @@ from app.domain.articles.entities.pos import (
     PosAction,
     PosArticle,
     PosField,
-    POSStatus,
     PosValues,
     RawArticle,
 )
+from app.domain.articles.entities.sync import SyncStatus
 from tests.factories.articles import generate_raw_article
 
 PRICE = Decimal("30.00")
@@ -20,25 +20,25 @@ OTHER_PRICE = Decimal("32.00")
 @pytest.mark.parametrize(
     ("status", "has_pos_changes", "price", "expected"),
     [
-        (POSStatus.NOT_CREATED, False, PRICE, PosAction.CREATE),
-        (POSStatus.NOT_CREATED, True, OTHER_PRICE, PosAction.CREATE),
-        (POSStatus.OUT_OF_SYNC, False, PRICE, PosAction.UPDATE),
-        (POSStatus.OUT_OF_SYNC, True, OTHER_PRICE, PosAction.UPDATE),
-        (POSStatus.SYNCED, True, PRICE, PosAction.UPDATE),
-        (POSStatus.SYNCED, False, OTHER_PRICE, PosAction.UPDATE),
-        (POSStatus.SYNCED, False, PRICE, PosAction.NONE),
-        (POSStatus.DRIFTED, False, PRICE, PosAction.UPDATE),
-        (POSStatus.DELETED, False, PRICE, PosAction.CREATE),
-        (POSStatus.DELETED, True, OTHER_PRICE, PosAction.CREATE),
+        (SyncStatus.NOT_CREATED, False, PRICE, PosAction.CREATE),
+        (SyncStatus.NOT_CREATED, True, OTHER_PRICE, PosAction.CREATE),
+        (SyncStatus.OUT_OF_SYNC, False, PRICE, PosAction.UPDATE),
+        (SyncStatus.OUT_OF_SYNC, True, OTHER_PRICE, PosAction.UPDATE),
+        (SyncStatus.SYNCED, True, PRICE, PosAction.UPDATE),
+        (SyncStatus.SYNCED, False, OTHER_PRICE, PosAction.UPDATE),
+        (SyncStatus.SYNCED, False, PRICE, PosAction.NONE),
+        (SyncStatus.DRIFTED, False, PRICE, PosAction.UPDATE),
+        (SyncStatus.DELETED, False, PRICE, PosAction.CREATE),
+        (SyncStatus.DELETED, True, OTHER_PRICE, PosAction.CREATE),
     ],
 )
 def test_required_action(
-    status: POSStatus,
+    status: SyncStatus,
     has_pos_changes: bool,
     price: Decimal,
     expected: PosAction,
 ) -> None:
-    pos_article = PosArticle(store_name="Store", price=PRICE, status=status, raw=None)
+    pos_article = PosArticle(price=PRICE, status=status, raw=None)
 
     action = pos_article.required_action(price=price, has_pos_changes=has_pos_changes)
 
@@ -106,21 +106,20 @@ def test_no_differences() -> None:
 @pytest.mark.parametrize(
     ("status", "pos_matches", "expected_status"),
     [
-        (POSStatus.SYNCED, True, POSStatus.SYNCED),
-        (POSStatus.SYNCED, False, POSStatus.DRIFTED),
-        (POSStatus.DRIFTED, False, POSStatus.DRIFTED),
-        (POSStatus.DRIFTED, True, POSStatus.SYNCED),
-        (POSStatus.OUT_OF_SYNC, False, POSStatus.OUT_OF_SYNC),
-        (POSStatus.OUT_OF_SYNC, True, POSStatus.OUT_OF_SYNC),
+        (SyncStatus.SYNCED, True, SyncStatus.SYNCED),
+        (SyncStatus.SYNCED, False, SyncStatus.DRIFTED),
+        (SyncStatus.DRIFTED, False, SyncStatus.DRIFTED),
+        (SyncStatus.DRIFTED, True, SyncStatus.SYNCED),
+        (SyncStatus.OUT_OF_SYNC, False, SyncStatus.OUT_OF_SYNC),
+        (SyncStatus.OUT_OF_SYNC, True, SyncStatus.OUT_OF_SYNC),
     ],
 )
 def test_apply_pos_raw(
-    status: POSStatus,
+    status: SyncStatus,
     pos_matches: bool,
-    expected_status: POSStatus,
+    expected_status: SyncStatus,
 ) -> None:
     pos_article = PosArticle(
-        store_name="Store",
         price=PRICE,
         status=status,
         raw=matching_raw(),
@@ -138,9 +137,8 @@ def test_apply_pos_raw(
 def test_apply_pos_raw_without_change() -> None:
     raw = matching_raw()
     pos_article = PosArticle(
-        store_name="Store",
         price=PRICE,
-        status=POSStatus.SYNCED,
+        status=SyncStatus.SYNCED,
         raw=raw,
     )
 
@@ -153,24 +151,22 @@ def test_apply_pos_raw_only_the_status_changes() -> None:
     # Same copy as before, but it differs from the app: only the status changes
     raw = matching_raw().model_copy(update={"name": "Changed in the POS"})
     pos_article = PosArticle(
-        store_name="Store",
         price=PRICE,
-        status=POSStatus.SYNCED,
+        status=SyncStatus.SYNCED,
         raw=raw,
     )
 
     changed = pos_article.apply_pos_raw(raw=raw, expected=EXPECTED)
 
     assert changed
-    assert pos_article.status == POSStatus.DRIFTED
+    assert pos_article.status == SyncStatus.DRIFTED
 
 
 def test_apply_pos_raw_without_expected_values() -> None:
     # Category or tax unknown in this POS: the copy is stored, the status kept
     pos_article = PosArticle(
-        store_name="Store",
         price=PRICE,
-        status=POSStatus.SYNCED,
+        status=SyncStatus.SYNCED,
         raw=matching_raw(),
     )
     raw = matching_raw().model_copy(update={"name": "Changed in the POS"})
@@ -179,4 +175,4 @@ def test_apply_pos_raw_without_expected_values() -> None:
 
     assert changed
     assert pos_article.raw == raw
-    assert pos_article.status == POSStatus.SYNCED
+    assert pos_article.status == SyncStatus.SYNCED

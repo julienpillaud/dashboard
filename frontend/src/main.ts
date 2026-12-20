@@ -18,6 +18,21 @@ app.use(router)
 app.use(ToastService)
 app.use(ConfirmationService)
 
+// Toast filled with the color of its severity, white text (Aura default: pale tint)
+function solidToast(color: string) {
+  return {
+    background: `{${color}.500}`,
+    borderColor: `{${color}.500}`,
+    color: '{surface.0}',
+    detailColor: 'color-mix(in srgb, {surface.0}, transparent 15%)',
+    shadow: `0 10px 20px -6px color-mix(in srgb, {${color}.500}, transparent 50%)`,
+    closeButton: {
+      hoverBackground: 'color-mix(in srgb, {surface.0}, transparent 80%)',
+      focusRing: { color: '{surface.0}', shadow: 'none' },
+    },
+  }
+}
+
 const MyPreset = definePreset(Aura, {
   semantic: {
     primary: {
@@ -45,6 +60,19 @@ const MyPreset = definePreset(Aura, {
         fontWeight: '600',
       },
     },
+    toast: {
+      // Round icons, larger to fill the height of the toast (Aura default: 1.125rem)
+      icon: {
+        size: '1.75rem',
+      },
+      colorScheme: {
+        light: {
+          success: solidToast('green'),
+          error: solidToast('red'),
+          warn: solidToast('amber'),
+        },
+      },
+    },
   },
 })
 
@@ -62,6 +90,10 @@ app.use(OpenVue, {
     datatable: {
       root: 'whitespace-nowrap',
       pcPaginator: { root: 'pt-0! pb-2!' },
+    },
+    // Every toast: the icon is vertically centered (Aura default: at the top)
+    toast: {
+      messageContent: 'items-center!',
     },
   },
 })

@@ -106,7 +106,7 @@ const openPrint = (batchId: string, sheetNumber: number) => {
 
 // Selling price in the selected store, "—" when the article is not sold there
 const getPrice = (article: Article) => {
-  const price = storeId.value ? article.store_mapping[storeId.value]?.price : undefined
+  const price = storeId.value ? article.store_mapping[storeId.value]?.pos.price : undefined
   return price != null ? formatCurrency(price) : '—'
 }
 // =============================================================================

@@ -6,7 +6,7 @@ from cleanstack.mongo import MongoDocument, SyncMongoRepository
 from pymongo.synchronous.client_session import ClientSession
 from pymongo.synchronous.database import Database
 
-from app.domain.stores.entities import Store
+from app.domain.stores.entities import PosSettings, Store
 from tests.factories.fake import faker
 
 
@@ -37,7 +37,8 @@ def generate_store(**kwargs: Any) -> Store:  # noqa: ANN401
         id=uuid.uuid7(),
         name=name,
         slug=slug,
-        pos_api_key=faker.hexify(text="^" * 24),
+        pos=PosSettings(api_key=faker.hexify(text="^" * 24)),
+        online_shop=kwargs.get("online_shop"),
     )
 
 

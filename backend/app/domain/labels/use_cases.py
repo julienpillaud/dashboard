@@ -141,7 +141,7 @@ def build_labels(items: list[ResolvedArticle], /, store: Store) -> list[Label]:
     labels = []
     for item in items:
         article = item.article
-        price = article.store_mapping[str(store.id)].price
+        price = article.store_mapping[str(store.id)].pos.price
         for _ in range(item.quantity):
             labels.append(
                 Label(

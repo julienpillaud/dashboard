@@ -10,12 +10,17 @@ from cleanstack import (
     SortOrder,
 )
 
-from app.domain.articles.entities.articles import MAX_ARTICLES, Article, ArticleInput
+from app.domain.articles.entities.articles import (
+    MAX_ARTICLES,
+    Article,
+    ArticleInput,
+    ArticleStatus,
+)
 from app.domain.articles.entities.pos import (
-    ArticleSynchronizationResult,
-    POSStatus,
     StorePosDifferences,
 )
+from app.domain.articles.entities.sync import SyncStatus
+from app.domain.articles.online import push_online_stocks
 from app.domain.articles.pos import (
     describe_pos_differences,
     fetch_pos_snapshot,
@@ -30,6 +35,7 @@ from app.domain.articles.references import (
 )
 from app.domain.context import ContextProtocol
 from app.domain.exceptions import NotFoundError
+from app.domain.logger import logger
 
 
 async def get_articles(
@@ -74,6 +80,7 @@ async def create_article(
         tax_rate=data.tax_rate,
         distributor=data.distributor,
         details=data.details,
+        status=ArticleStatus.HIDDEN,
         created_at=current_time,
         updated_at=current_time,
     )
@@ -181,8 +188,8 @@ async def get_pos_differences(
     for store in article_references.stores:
         # Changed by hand in the POS, or the last update failed: the POS has
         # other values than the dashboard
-        status = article.store_mapping[str(store.id)].status
-        if status not in {POSStatus.DRIFTED, POSStatus.OUT_OF_SYNC}:
+        status = article.store_mapping[str(store.id)].pos.status
+        if status not in {SyncStatus.DRIFTED, SyncStatus.OUT_OF_SYNC}:
             continue
 
         differences = describe_pos_differences(
@@ -201,17 +208,17 @@ async def get_pos_differences(
     return store_differences
 
 
-async def synchronize_articles(
-    context: ContextProtocol,
-    /,
-) -> ArticleSynchronizationResult:
+async def synchronize_articles(context: ContextProtocol, /) -> None:
+    # Read every POS at once: a POS that does not answer is left out
     references = await get_references(context)
     pos_snapshot = await fetch_pos_snapshot(context, stores=references.stores)
 
     articles = await context.article_repository.get_all(
         pagination=Pagination(size=MAX_ARTICLES)
     )
+    logger.info(f"Synchronization of {len(articles.items)} articles")
 
+    # Store the raws read in each article: new stocks, drifts, deletions
     updated_articles = []
     for article in articles.items:
         changed = pull_from_pos(
@@ -222,9 +229,12 @@ async def synchronize_articles(
         if changed:
             updated_articles.append(article)
 
+    # Only the articles that changed are saved
     await context.article_repository.update_many(updated_articles)
+    logger.info(f"Articles saved: {len(updated_articles)}")
 
-    # Created by hand in the POS. A POS that did not answer keeps its last orphans
+    # Articles created by hand in the POS. A POS that did not answer keeps its
+    # last orphans
     for store in references.stores:
         if not pos_snapshot.has_answered(str(store.id)):
             continue
@@ -242,8 +252,10 @@ async def synchronize_articles(
             store_id=store.id,
             orphans=orphans,
         )
+        logger.info(f"Orphans of store {store.name}: {len(orphans)}")
 
-    return ArticleSynchronizationResult(
-        updated=len(updated_articles),
-        failed_stores=pos_snapshot.failed_stores,
-    )
+    # The online shops get the stocks just read in the POS of their store
+    for store in references.stores:
+        if store.online_shop is None or not pos_snapshot.has_answered(str(store.id)):
+            continue
+        await push_online_stocks(context, store=store, articles=articles.items)
