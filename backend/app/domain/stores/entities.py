@@ -9,6 +9,7 @@ class PosSettings(BaseModel):
 class OnlineShopSettings(BaseModel):
     username: str
     password: str
+    webhook_secret: str | None = None
 
 
 class Store(BaseEntity):
