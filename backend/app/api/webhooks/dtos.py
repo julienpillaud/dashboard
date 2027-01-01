@@ -33,5 +33,4 @@ class WebhookEvent(BaseModel):
 
 
 class WizishopWebhook(BaseModel):
-    type: str
     event: WebhookEvent
